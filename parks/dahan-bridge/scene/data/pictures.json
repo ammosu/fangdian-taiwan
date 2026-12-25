@@ -1,0 +1,26 @@
+{
+ "boardo": {
+  "f": "tex/boardo.webp"
+ },
+ "boardw": {
+  "f": "tex/boardw.webp"
+ },
+ "boardw3": {
+  "f": "tex/boardw3.webp"
+ },
+ "fence1": {
+  "f": "tex/fence1.webp"
+ },
+ "fence2": {
+  "f": "tex/fence2.webp"
+ },
+ "fence3": {
+  "f": "tex/fence3.webp"
+ },
+ "fence4": {
+  "f": "tex/fence4.webp"
+ },
+ "sign28": {
+  "f": "tex/sign28.webp"
+ }
+}

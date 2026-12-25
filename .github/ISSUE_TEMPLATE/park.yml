@@ -1,0 +1,30 @@
+name: 推薦一座公園
+description: 告訴我們哪裡適合帶小孩去放電
+title: "推薦："
+body:
+  - type: input
+    id: name
+    attributes: { label: 公園名稱和縣市, placeholder: 例如 新北市板橋區 大漢橋下遊戲場 }
+    validations: { required: true }
+  - type: input
+    id: map
+    attributes: { label: Google 地圖連結 }
+    validations: { required: true }
+  - type: dropdown
+    id: rain
+    attributes: { label: 下雨能玩嗎？, options: [可以, 部分可以, 不行, 不確定] }
+    validations: { required: true }
+  - type: input
+    id: age
+    attributes: { label: 告示牌寫適合幾歲？, placeholder: 例如 2–5 歲，不知道可以留空 }
+  - type: input
+    id: toilet
+    attributes: { label: 有廁所或尿布台嗎？ }
+  - type: textarea
+    id: why
+    attributes: { label: 小孩最喜歡什麼？有什麼要注意的？ }
+  - type: input
+    id: visited
+    attributes: { label: 你最近一次去是什麼時候？, placeholder: 例如 2026 年 12 月 }
+  - type: markdown
+    attributes: { value: 這裡是公開的，請不要上傳拍到小孩、路人或車牌的照片，也不要寫孩子的個人資料。 }

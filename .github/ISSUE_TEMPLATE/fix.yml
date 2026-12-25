@@ -1,0 +1,16 @@
+name: 回報更正
+description: 資料寫錯了，或公園現況變了
+title: "更正："
+body:
+  - type: input
+    id: name
+    attributes: { label: 哪一座公園？ }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: 哪裡不對？正確的是什麼？ }
+    validations: { required: true }
+  - type: input
+    id: source
+    attributes: { label: 你怎麼知道的？, placeholder: 例如 今天去現場看到、市府公告連結 }
+    validations: { required: true }

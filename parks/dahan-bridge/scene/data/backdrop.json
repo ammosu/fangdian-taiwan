@@ -1,0 +1,12 @@
+{
+ "backdrop0": {
+  "f": "tex/backdrop0.webp",
+  "unlit": 1,
+  "gain": 0.6
+ },
+ "backdrop1": {
+  "f": "tex/backdrop1.webp",
+  "unlit": 1,
+  "gain": 0.6
+ }
+}

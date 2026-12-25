@@ -1,0 +1,57 @@
+# 放電去哪裡
+
+**[打開網站](https://ammosu.github.io/fangdian-taiwan/)**
+
+給台灣幼兒家長的公園筆記。每座公園先回答出門前最想知道的事：下雨能不能玩、幾歲適合、有沒有廁所。有 3D 場景的公園，還能先進去逛一圈，看清楚每件遊具。
+
+![大漢橋下遊戲場的 3D 重建畫面](parks/dahan-bridge/cover.jpg)
+
+## 目前收錄
+
+| 公園 | 地點 | 下雨能玩 | 3D |
+|---|---|---|---|
+| [大漢橋下遊戲場](https://ammosu.github.io/fangdian-taiwan/parks/dahan-bridge/) | 新北市板橋區 | 可以，在橋下 | [進去逛](https://ammosu.github.io/fangdian-taiwan/parks/dahan-bridge/3d/) |
+
+## 推薦或更正公園
+
+不用會寫程式，[填一張表](https://github.com/ammosu/fangdian-taiwan/issues/new/choose)就好。想直接送 PR，請看 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+資料的原則：
+
+- 每個答案都要有來源和查證日期。
+- 查不到就寫「還沒查到」，不用猜的。
+- 訪客評論只當參考，會標明是評論。
+- 不放拍得到小孩或路人的照片。
+
+## 自己跑
+
+需要 Node.js 22。
+
+```
+npm install
+npm run build     # 產生 dist/
+npm run serve     # http://127.0.0.1:5173/
+npm test
+```
+
+## 檔案
+
+```
+parks/<公園>/park.json    這座公園的資料
+parks/<公園>/plan.json    平面圖（選填）
+parks/<公園>/scene/       3D 場景（選填）
+site/                     網頁模板與樣式
+tools/                    建置、檢查、部署
+```
+
+3D 場景怎麼從手機影片重建、準不準，寫在 [parks/dahan-bridge/scene/README.md](parks/dahan-bridge/scene/README.md)。
+
+## 製作與授權
+
+程式、3D 場景和文件由 Claude Opus 5.6 在 Claude Code 裡製作，題目、公園和現場影片由 [ammosu](https://github.com/ammosu) 提供。
+
+程式碼採 [MIT](LICENSE)，資料、圖片與 3D 模型採 [CC BY 4.0](LICENSE-CONTENT.md)（有少數例外）。本專案與新北市政府無關。
+
+---
+
+**English:** *Where to burn off the kids' energy* is an open directory of playgrounds in Taiwan for parents of small children: is it usable in the rain, for what ages, is there a toilet. Every answer carries a source and a date. The first entry, a playground under the Dahan Bridge in Banqiao, includes a walkable three.js scene reconstructed from four phone clips.

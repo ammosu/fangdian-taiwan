@@ -1,0 +1,98 @@
+{
+ "g_grey": {
+  "f": "tex/g_grey.webp",
+  "n": "tex/g_grey_n.webp",
+  "rep": 1.25,
+  "ns": 0.55
+ },
+ "g_blue": {
+  "f": "tex/g_blue.webp",
+  "n": "tex/g_blue_n.webp",
+  "rep": 1.25,
+  "ns": 0.4
+ },
+ "g_yel": {
+  "f": "tex/g_yel.webp",
+  "n": "tex/g_yel_n.webp",
+  "rep": 1.25,
+  "ns": 0.4
+ },
+ "g_oval": {
+  "f": "tex/g_oval.webp",
+  "n": "tex/g_oval_n.webp",
+  "rep": 1.25,
+  "ns": 0.4
+ },
+ "g_brick": {
+  "f": "tex/g_brick.webp",
+  "n": "tex/g_brick_n.webp",
+  "rep": 1.6,
+  "ns": 1.0
+ },
+ "g_pave": {
+  "f": "tex/g_pave.webp",
+  "rep": 2.4
+ },
+ "conc": {
+  "f": "tex/conc.webp",
+  "rep": 3.0
+ },
+ "pier": {
+  "f": "tex/pier.webp",
+  "rep": 3.0
+ },
+ "concd": {
+  "f": "tex/concd.webp",
+  "rep": 3.0
+ },
+ "wall": {
+  "f": "tex/wall.webp",
+  "rep": 3.0
+ },
+ "wallr": {
+  "f": "tex/wallr.webp",
+  "rep": 3.0
+ },
+ "hedge": {
+  "f": "tex/hedge.webp",
+  "rep": 1.1
+ },
+ "wood": {
+  "f": "tex/wood.webp",
+  "rep": 0.5
+ },
+ "boardo": {
+  "f": "tex/boardo.webp"
+ },
+ "boardw": {
+  "f": "tex/boardw.webp"
+ },
+ "boardw3": {
+  "f": "tex/boardw3.webp"
+ },
+ "fence1": {
+  "f": "tex/fence1.webp"
+ },
+ "fence2": {
+  "f": "tex/fence2.webp"
+ },
+ "fence3": {
+  "f": "tex/fence3.webp"
+ },
+ "fence4": {
+  "f": "tex/fence4.webp"
+ },
+ "sign28": {
+  "f": "tex/sign28.webp"
+ },
+ "backdrop0": {
+  "f": "tex/backdrop0.webp",
+  "unlit": 1,
+  "gain": 0.6
+ },
+ "backdrop1": {
+  "f": "tex/backdrop1.webp",
+  "unlit": 1,
+  "gain": 0.6
+ }
+}
