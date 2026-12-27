@@ -10,7 +10,7 @@
 
 | 公園 | 地點 | 下雨能玩 | 3D |
 |---|---|---|---|
-| [中央藝文公園（華山大草原遊戲場）](parks/central-art-park/park.json) | 臺北市中正區 | 主要遊具在露天 | [預覽](parks/central-art-park/cover.jpg) · [遊覽與匯出](parks/central-art-park/scene/README.md) |
+| [中央藝文公園（華山大草原遊戲場）](https://ammosu.github.io/fangdian-taiwan/parks/central-art-park/) | 臺北市中正區 | 主要遊具在露天 | [進去逛](https://ammosu.github.io/fangdian-taiwan/parks/central-art-park/3d/) · [遊覽與匯出](parks/central-art-park/scene/README.md) |
 | [大漢橋下遊戲場](https://ammosu.github.io/fangdian-taiwan/parks/dahan-bridge/) | 新北市板橋區 | 可以，在橋下 | [進去逛](https://ammosu.github.io/fangdian-taiwan/parks/dahan-bridge/3d/) |
 
 ## 推薦或更正公園
@@ -34,6 +34,10 @@ npm run build     # 產生 dist/
 npm run serve     # http://127.0.0.1:5173/
 npm test
 ```
+
+## 部署
+
+每次推送到 `main`，GitHub Actions 都會執行 `npm ci`、`npm test` 和 `npm run build`。全部成功後，GitHub Pages 會發布 `dist/`。可在[部署紀錄](https://github.com/ammosu/fangdian-taiwan/actions/workflows/pages.yml)查看進度或手動重跑。已登入 GitHub CLI 時，也可以執行 `bash tools/deploy.sh` 重新發布遠端 `main`，不包含本機未推送的變更。
 
 ## 檔案
 
