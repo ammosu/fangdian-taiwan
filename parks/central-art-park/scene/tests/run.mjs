@@ -1,16 +1,21 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildPark } from '../model/park.js';
+import { buildPark, buildParkAsync } from '../model/park.js';
 import { readShade } from '../model/shade.js';
 import { bounds, plateau, stair, terrain, walkHeight, slideProfile } from '../model/ground.js';
+import { lower, upper } from '../model/boardwalk.js';
 import { eyeHeight, tunnelAt } from '../model/tunnel.js';
+import { towers } from '../model/towers.js';
 import { collide, moveBy, start, portraitStart } from '../src/controls.js';
+import { checkBatches } from './batches.mjs';
+import { checkViews } from './viewport.mjs';
 
 const read = relative => fs.readFileSync(new URL(relative, import.meta.url));
 const park = JSON.parse(read('../../park.json'));
 const { mats } = JSON.parse(read('../assets/scene.json'));
 const { parts, colliders } = buildPark();
+checkViews(parts, park.equipment);
 const stops = [
   { id: 'entrance', view: start },
   { id: 'portrait', view: portraitStart },
@@ -20,6 +25,18 @@ const free = (x, y) => {
   const q = collide({ x, y }, colliders);
   return Math.hypot(q.x - x, q.y - y) < 1e-5;
 };
+
+test('central-art-park · progressive generation uses the same geometry and colliders as the baker', async () => {
+  let last = 0;
+  const model = await buildParkAsync(progress => {
+    assert.ok(progress > last && progress <= 1);
+    last = progress;
+  });
+  assert.equal(last, 1);
+  assert.deepEqual(model.colliders, colliders);
+  assert.equal(model.parts.length, parts.length);
+  for (const [i, part] of model.parts.entries()) assert.deepEqual(part, parts[i], part.name);
+});
 
 test('central-art-park · finite indexed geometry, unit normals and triangle budget', t => {
   let triangles = 0;
@@ -49,7 +66,58 @@ test('central-art-park · finite indexed geometry, unit normals and triangle bud
     triangles += f.length / 3;
   }
   assert.ok(triangles < 500000);
-  t.diagnostic(triangles + ' triangles, ' + parts.length + ' batches');
+  t.diagnostic(triangles + ' triangles, ' + parts.length + ' part/material pairs');
+});
+
+function footprint({ index, position: p }) {
+  const count = p.length / 3, edges = new Map();
+  let area = 0;
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3;
+    const det = (p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (p[b + 1] - p[a + 1]);
+    assert.ok(det > 0);
+    area += det / 2;
+    for (let j = 0; j < 3; j++) {
+      const u = index[i + j], v = index[i + (j + 1) % 3];
+      const key = Math.min(u, v) * count + Math.max(u, v);
+      edges.set(key, (edges.get(key) || 0) + 1);
+    }
+  }
+  return { area, edges, count };
+}
+
+test('central-art-park · terrain is watertight across merged level cells and follows the walking grade', () => {
+  const ground = parts.find(part => part.material === 'ground');
+  const { position: p } = ground, extent = -p[0];
+  const { area, edges, count } = footprint(ground);
+  for (let i = 0; i < p.length; i += 3) {
+    assert.ok(Math.abs(p[i + 2] - terrain(p[i], p[i + 1])) < 1e-5);
+  }
+  assert.ok(Math.abs(area - (2 * extent) ** 2) < 1e-5);
+  for (const [key, n] of edges) {
+    const a = 3 * Math.floor(key / count), b = 3 * (key % count);
+    const boundary = [0, 1].some(d => Math.abs(p[a + d]) === extent && p[a + d] === p[b + d]);
+    assert.equal(n, boundary ? 1 : 2);
+  }
+});
+
+test('central-art-park · both sand beds cover their outlines with closed central fans', () => {
+  const beds = parts.find(part => part.name === 'Sand beds' && part.material === 'sand');
+  const deck = parts.find(part => part.material === 'boards');
+  const { area, edges } = footprint(beds);
+  const heights = part => part.position.filter((_, i) => i % 3 === 2);
+  assert.ok(Math.min(...heights(beds)) > Math.max(...heights(deck)) + .009);
+  let expected = 0;
+  for (const { path } of [lower, upper]) {
+    for (let i = 1; i < path.length; i++) {
+      const [x, y] = path[i - 1], [a, b] = path[i];
+      expected += (x * b - y * a) / 2;
+    }
+  }
+  assert.ok(Math.abs(area - expected) < .0001);
+  assert.equal([...edges.values()].filter(n => n === 1).length, lower.path.length + upper.path.length - 2);
+  assert.ok([...edges.values()].every(n => n <= 2));
+  assert.ok(beds.index.length / 3 < 10000);
 });
 
 test('central-art-park · every mesh has material, textures and matching shade data', () => {
@@ -70,6 +138,10 @@ test('central-art-park · every mesh has material, textures and matching shade d
   }
 });
 
+test('central-art-park · browser culling preserves visible geometry and off-screen shadow casters', t => {
+  checkBatches(t, parts, mats, readShade(read('../assets/shade.bin')), stops);
+});
+
 test('central-art-park · ground mesh tracks the walking surface between vertices', t => {
   const { position: p, index: f } = parts.find(p => p.material === 'ground');
   const samples = [[1/3, 1/3, 1/3], [.5, .5, 0], [0, .5, .5], [.5, 0, .5]];
@@ -82,6 +154,51 @@ test('central-art-park · ground mesh tracks the walking surface between vertice
   }
   assert.ok(max < .05);
   t.diagnostic('Max model interpolation difference ' + (max * 100).toFixed(1) + ' cm');
+});
+
+test('central-art-park · the tunnel bank stays inside the roadside hedge', () => {
+  const bank = parts.find(p => p.name === 'Railway tunnel' && p.material === 'grass');
+  const hedge = parts.find(p => p.name === 'Distant park edges' && p.material === 'hedge');
+  const xs = part => part.position.filter((_, i) => i % 3 === 0);
+  const boundary = xs(hedge).filter((x, i) => x > 0 && Math.abs(hedge.position[3 * i + 1]) < 17);
+  assert.ok(boundary.length > 0);
+  assert.ok(Math.max(...xs(bank)) < Math.min(...boundary));
+});
+
+test('central-art-park · the flared tunnel approach and bank have no folds', () => {
+  for (const { name, material, index, position: p } of parts) {
+    if (name !== 'Rail pattern' && !(name === 'Railway tunnel' && material === 'grass')) continue;
+    for (let i = 0; i < index.length; i += 3) {
+      const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3;
+      const det = (p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (p[b + 1] - p[a + 1]);
+      assert.ok(det > 0, name + '/' + material + ' folds at triangle ' + i / 3);
+    }
+  }
+});
+
+test('central-art-park · tube chutes join their outlets and return to grade', () => {
+  for (const tower of towers) {
+    const section = material => parts.find(p => p.name === 'Tube slide ' + tower.name && p.material === material);
+    const pipe = section('slide'), outlet = section('runout');
+    // Both grids share the pipe circumference. The outlet has the inward
+    // winding and starts a quarter-turn around from the tube seam.
+    const stride = 33, start = pipe.color.length - stride;
+    for (let i = 0; i < stride; i++) {
+      const k = 3 * (start + (40 - i) % 32);
+      for (let d = 0; d < 3; d++) {
+        assert.ok(Math.abs(pipe.position[k + d] - outlet.position[3 * i + d]) < 1e-5);
+      }
+      const j = (outlet.color.length - stride + i) * 3;
+      const [x, y, z] = outlet.position.subarray(j, j + 3);
+      assert.ok(Math.abs(z - terrain(x, y)) < .001);
+    }
+    let last = Infinity;
+    for (let i = 16; i < outlet.color.length; i += stride) {
+      const height = outlet.position[i * 3 + 2];
+      assert.ok(height <= last, tower.name + ' run-out rises at vertex ' + i);
+      last = height;
+    }
+  }
 });
 
 test('central-art-park · boulders stay clear of the flared slide', () => {

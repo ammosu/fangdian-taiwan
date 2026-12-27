@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
+MANIFEST = json.loads((ASSETS / "scene.json").read_text(encoding="utf-8"))
 
 
 def ground(path, size):
@@ -20,6 +21,9 @@ def ground(path, size):
     shadow = cv2.imread(str(ASSETS / "ground-ao.webp"), cv2.IMREAD_GRAYSCALE)
     tile = max(16, round(size / 36))
     grains = cv2.resize(grains, (tile, tile), interpolation=cv2.INTER_AREA)
+    # Images are decoded BGR, the reverse of shader channel order.
+    strength = np.array(MANIFEST["aggregate"]["strength"][::-1], dtype="float32")
+    slab = MANIFEST["aggregate"]["slab"]
     canvas = np.empty((size, size, 3), dtype="uint8")
     coords = (np.arange(size, dtype="float32") + .5) / size
     for start in range(0, size, 96):
@@ -33,9 +37,8 @@ def ground(path, size):
         albedo = sample(rgb)
         w = sample(weights)
         g = sample(grains, 36) - .5
-        # Images are decoded BGR, the reverse of shader channel order.
-        detail = (w * g * np.array([2.07, 2.21, 1.56], dtype="float32")).sum(axis=2)
-        detail += np.maximum(0, 1 - w.sum(axis=2)) * g.sum(axis=2) * .18
+        detail = (w * g * strength).sum(axis=2)
+        detail += np.maximum(0, 1 - w.sum(axis=2)) * g.sum(axis=2) * slab
         light = np.maximum(.21, 1 + detail) * (.31 + .69 * sample(shadow))
         linear = np.where(albedo <= .04045, albedo / 12.92, ((albedo + .055) / 1.055)**2.4)
         linear *= light[:, :, None]
@@ -46,7 +49,7 @@ def ground(path, size):
 
 def prepare(scratch, size):
     scratch.mkdir(parents=True, exist_ok=True)
-    source = json.loads((ASSETS / "scene.json").read_text())["mats"]
+    source = MANIFEST["mats"]
     files = {}
     for material in source.values():
         texture = material.get("tex", {}).get("f")

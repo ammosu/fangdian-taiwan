@@ -1,5 +1,5 @@
 import { TAU, add, sub, len, unit, mul, lerp, mix, polar, randomStream, smooth, spline } from './mesh.js';
-import { deckHeight, deck, lower, upper } from './boardwalk.js';
+import { boardwalkHeight, deckHeight, deck, lower, upper } from './boardwalk.js';
 
 const up = [0, 0, 1];
 export const canopy = [
@@ -9,7 +9,7 @@ export const canopy = [
 
 function boardwalk(g) {
   g.part('Boardwalk');
-  const rand = randomStream(715);
+  const rand = randomStream(715), grain = randomStream(8473);
   const rim = deck.path, count = rim.length - 1, p = [...deck.center, 0];
   // The wood rises over a concrete edge on both ends and returns almost to
   // grade on the approaches. Each board follows the perimeter individually.
@@ -25,9 +25,9 @@ function boardwalk(g) {
   g.grid('woodDark', count, 8, (u, v, i) => position(rim[i], 1 - v * .997, -.017), { wrapU: true });
   for (let i = 0; i < count; i++) {
     const a = rim[i], b = lerp(a, rim[i + 1], .967);
-    const w = len(sub(a, b)), d = len(sub(a, p));
+    const w = len(sub(a, b)), d = len(sub(a, p)), du = grain() * 2.6, dv = grain() * .98;
     g.grid('boards', 9, 1, (u, v, j, k) => position(k ? b : a, .002 + .998 * u), {
-      shade: .78 + .31 * rand(), uv: (u, v) => [u * d, v * w],
+      shade: .81 + .31 * rand(), uv: (u, v) => [du + u * d, dv + v * w],
     });
     const mark = deckHeight(a[0], a[1]) > .216;
     const material = mark ? (i % 4 < 2 ? 'rubber' : 'stripe') : 'woodDark';
@@ -47,17 +47,18 @@ function sail(g, posts, drop, offset) {
   const [a, b, c] = posts.map(point => {
     const p = add(point, [0, 0, offset]), n = unit(sub(center, p));
     const q = add(p, mul(n, .232));
-    g.rod('steel', p, q, .018, 6);
-    g.hoop('steel', q, up, .039, .008, 8, 5);
+    g.rod('steel', p, q, .011, 7);
+    g.rod('steel', lerp(p, q, .49), lerp(p, q, .814), .022, 7);
+    g.hoop('steel', q, up, .039, .008, 10, 5);
     return q;
   });
   const surface = (s, t) => {
     const u = 1 - t, v = (1 - s) * t, w = s * t;
     const p = lerp(a, lerp(b, c, s), t);
     const pull = u * v + v * w + u * w;
-    p[0] += (center[0] - p[0]) * .15 * pull;
-    p[1] += (center[1] - p[1]) * .15 * pull;
-    p[2] -= drop * pull + 2.41 * u * v * w;
+    p[0] += (center[0] - p[0]) * .235 * pull;
+    p[1] += (center[1] - p[1]) * .235 * pull;
+    p[2] -= drop * pull + 3.9 * u * v * w;
     return p;
   };
   g.grid('canvas', 22, 24, (s, t) => surface(s, .001 + .999 * t), {
@@ -72,7 +73,8 @@ function sail(g, posts, drop, offset) {
 function shade(g) {
   g.part('Shade sails');
   for (const p of canopy) {
-    g.rod('frame', [p[0], p[1], .036], p, .087, 14);
+    const floor = boardwalkHeight(p[0], p[1]);
+    g.shaft('frame', [p[0], p[1], floor - .087], p, .087, 14, .079, 1.14);
     g.rod('steel', p, add(p, [0, 0, .041]), .078, 12);
     for (const k of [0, -.119]) g.hoop('steel', add(p, [0, 0, k]), up, .091, .011, 12, 5);
     g.obstacle(p, .093);
@@ -83,38 +85,89 @@ function shade(g) {
 
 function sandCone(g, x, y, r, height) {
   const base = .377;
-  const at = (u, t, lip = 0) => {
-    const a = u * TAU;
-    const radius = 1 - .29 * t - .087 * smooth(.29, .34, t) - .115 * smooth(.79, .83, t);
-    return polar([x, y], a, r * radius + lip, mix(base, height, t));
+  const radius = t => r * (1 - .271 * t - .139 * smooth(.175, .621, t) - .08 * smooth(.637, .972, t));
+  // Inlay the narrow coloured rings in a single, curved profile. Exact
+  // shared boundaries keep the bands from disappearing at grazing angles.
+  const levels = [0, .213, .229, .568, .584, .864, .88, 1];
+  const at = (k, u) => {
+    if (!k || k === levels.length - 1) return levels[k];
+    const ring = Math.floor((k - 1) / 2);
+    return levels[k] + .039 * Math.sin(u * TAU + ring * .87);
   };
-  g.grid('ochre', 48, 26, (u, v) => at(u, v), {
-    wrapU: true, uv: (u, v) => [u * TAU * r, v * height],
-  });
-  for (const f of [.095, .33, .59, .84]) {
-    g.grid('mosaic', 65, 1, (u, v) => {
-      const t = f + .05 * Math.sin(u * TAU + f * 1.42) + .016 * v;
-      return at(u, t, .009);
-    }, { wrapU: true, uv: (u, v) => [u * TAU * r, .029 * v] });
+  for (let k = 0; k < levels.length - 1; k++) {
+    const band = k % 2, t = (u, v) => mix(at(k, u), at(k + 1, u), v);
+    g.grid(band ? 'mosaic' : 'ochre', 48, band ? 1 : 5, (u, v) =>
+      polar([x, y], u * TAU, radius(t(u, v)), mix(base, height, t(u, v))), {
+      wrapU: true,
+      uv: (u, v) => [u * TAU * r, band ? .026 * v : t(u, v) * (height - base)],
+      normal: (u, v) => {
+        const f = t(u, v), dz = (radius(f - .001) - radius(f + .001)) / (.002 * (height - base));
+        return unit([Math.cos(u * TAU), Math.sin(u * TAU), dz]);
+      },
+      shade: (u, v) => .82 + .21 * smooth(0, .21, t(u, v)),
+    });
   }
-  g.disk('ochre', [x, y, height], up, r * .509, 48);
+  g.disk('ochre', [x, y, height], up, radius(1), 48);
   g.disk('sand', [x, y, height + .002], up, r * .46, 48);
   g.hoop('ochre', [x, y, height], up, r * .481, .024, 40, 6);
   g.obstacle([x, y], r * .937);
 }
 
+function sandSurface(g, { center, path }, h) {
+  const mesh = g.data('sand');
+  const radius = (x, y, cx, cy, w, d) => ((x - cx) / w) ** 2 + ((y - cy) / d) ** 2;
+  const pit = (x, y) => Math.exp(-radius(x, y, 2.18, -6.37, .69, .52))
+    + Math.exp(-radius(x, y, -4.3, -5.65, .66, .54));
+  // Low ridges and shallow, darker depressions fade out at the rim.
+  const relief = (x, y) => {
+    const z = .013 * Math.sin(3.1 * x) * Math.cos(4.2 * y)
+      + .009 * Math.sin(7 * x + 5 * y) + .007 * Math.sin(12.2 * x - 8.7 * y)
+      + .036 * Math.exp(-radius(x, y, 1.61, -6.9, .57, .73)) - .044 * pit(x, y);
+    // Leave at least 10 mm of sand over the deck at its highest point.
+    return z < -.019 ? -.019 + .014 * Math.tanh((z + .019) / .014) : z;
+  };
+  function sample(i, t) {
+    const [x, y] = lerp(path[i], center, t), fade = smooth(0, .16, t);
+    const z = h + relief(x, y) * fade;
+    const dx = relief(x - .025, y) - relief(x + .025, y);
+    const dy = relief(x, y - .025) - relief(x, y + .025);
+    const wet = .129 * Math.sin(2.6 * x - y) * Math.cos(3.1 * y) + .066 * Math.cos(7 * y + x);
+    mesh.position.push(x, y, z);
+    mesh.normal.push(...unit([fade * dx, fade * dy, .05]));
+    mesh.uv.push(x, y);
+    mesh.color.push(1 + wet - .44 * pit(x, y) - .11 * (1 - fade));
+    return mesh.color.length - 1;
+  }
+  // Keep all 144 samples around the curved rim. Halve the ring density as
+  // its circumference shrinks. A single vertex closes the central fan.
+  const n = path.length - 1, faces = mesh.index;
+  let outer;
+  for (let j = 0; j < 28; j++) {
+    const step = j < 9 ? 1 : j < 19 ? 2 : j < 24 ? 4 : 8;
+    const row = Array.from({ length: n / step }, (_, i) => sample(i * step, j / 28));
+    row.push(row[0]);
+    if (outer) {
+      const shrink = row.length !== outer.length;
+      for (let i = 0; i < row.length - 1; i++) {
+        const k = shrink ? 2 * i : i;
+        const a = outer[k], b = outer[k + 1], u = row[i], v = row[i + 1];
+        faces.push(a, b, u, b, v, u);
+        if (shrink) faces.push(b, outer[k + 2], v);
+      }
+    }
+    outer = row;
+  }
+  const tip = sample(0, 1);
+  for (let i = 0; i < outer.length - 1; i++) faces.push(outer[i], outer[i + 1], tip);
+}
+
 function sandBed(g, shape, h) {
   const rim = shape.path, n = rim.length - 1;
-  const middle = [...shape.center, h];
-  g.grid('sand', n, 27, (u, v, i) => {
-    const [x, y] = lerp(rim[i], middle, v * .999);
-    const surface = .018 * Math.sin(3.1 * x) * Math.cos(4.2 * y) + .011 * Math.sin(7 * x + 5 * y);
-    return [x, y, h + surface * smooth(0, .16, v)];
-  }, { wrapU: true, uv: (u, v, i, j, p) => p.slice(0, 2) });
+  sandSurface(g, shape, h);
   g.grid('rim', n, 3, (u, v, i) => [rim[i][0], rim[i][1], mix(.009, h + .024, v)],
     { wrapU: true, uv: (u, v) => [u * 24, v * h] });
   const edge = rim.map(([x, y]) => [x, y, h + .018]);
-  g.tube('rim', edge, shape === upper ? .056 : .037, 7);
+  g.tube('rim', edge, shape === upper ? .046 : .026, 7);
   if (shape === upper) {
     for (let i = 0; i < n; i += 4) g.barrier(edge[i], edge[i + 4], .037);
   }

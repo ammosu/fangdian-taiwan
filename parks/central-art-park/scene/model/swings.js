@@ -48,15 +48,16 @@ function swing(g, [x, y, z, angle, kind]) {
     for (const t of [-1, 1]) {
       const base = local(s * w, t * .97, -.041);
       const elbow = local(s * w, t * .085, z - .151);
-      g.rod(light ? 'frame' : 'graphite', base, elbow, .047, 11);
-      g.tube(light ? 'frame' : 'graphite', spline([elbow, local(s * w, t * .061, z - .068), tip], 6), .047, 8);
+      const leg = [0, .058, .28, .59, .88].map(f => lerp(base, elbow, f));
+      const bend = spline([elbow, local(s * w, t * .061, z - .068), tip], 6);
+      g.tube(light ? 'frame' : 'graphite', [...leg, ...bend], .047, 10);
       g.rod('steel', lerp(base, elbow, .009), lerp(base, elbow, .036), .052, 9);
       g.barrier(base, lerp(base, tip, .73), .058);
     }
     g.rod('steel', local(s * (w - .062), 0, z), local(s * (w + .063), 0, z), .066, 12);
     if (light) g.rod('frame', local(s * w, -.327, z - .81), local(s * w, .327, z - .81), .025, 8);
   }
-  g.rod('frame', local(-w, 0, z), local(w, 0, z), .051, 12);
+  g.shaft('frame', local(-w, 0, z), local(w, 0, z), .051, 12);
   for (const offset of kind === 'nest' ? [0] : [-.814, .814]) {
     const p = local(offset, 0, .49), large = kind === 'nest', main = light && offset < 0;
     for (const sign of [-1, 1]) {

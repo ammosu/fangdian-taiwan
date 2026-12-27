@@ -12,8 +12,9 @@ function rail(g, controls, h, struts = false) {
     const post = !(i % 8) || i === n;
     if (struts || post) {
       const p = path[i], base = add(p, [0, 0, post ? -.081 : .098]);
-      g.rod('frame', base, top[i], post ? .023 : .012, post ? 8 : 6, post ? .023 : .012, false);
-      if (post) {
+      if (!post) g.rod('frame', base, top[i], .012, 6, .012, false, 1.24);
+      else {
+        g.shaft('frame', base, top[i], .023, 8);
         g.rod('steel', add(p, [0, 0, -.017]), add(p, [0, 0, .029]), .055, 9);
         if (i) g.barrier(path[i - (i % 8 || 8)], p, .041);
       }
@@ -39,18 +40,32 @@ function retainingWalls(g) {
       g.beam('track', [-11.47, y0, z + .004], [-8.09, y0, z + .004], .021, .007, .61);
     }
   }
-  const wall = [[-8.04, 5.68, 0]];
+  const wall = [[-8.04, 5.64, 0]];
   for (let i = 0; i <= 16; i++) {
     const { x, y, radius } = stairCorner;
     const a = Math.PI * (1 + .5 * i / 16);
     wall.push([x + Math.cos(a) * radius, y + Math.sin(a) * radius, 0]);
   }
   wall.push([-5.59, 4.23, 0]);
+  // Continuous retaining wall. Short rectangular blocks used to leave
+  // radial gaps facing the path, most visible at walking height.
+  const rows = frames(wall);
+  const profile = [[-.089, -.024], [-.089, .355], [-.084, .378], [-.071, .389],
+    [.071, .389], [.084, .378], [.089, .355], [.089, -.024]];
+  const corner = (i, offset, z) => add(add(wall[i], mul(rows[i].normal, offset)), [0, 0, z]);
+  g.grid('concrete', wall.length - 1, profile.length - 1, (u, v, i, j) => corner(i, ...profile[j]), {
+    uv: (u, v, i, j) => [rows[i].distance, [0, .379, .402, .419, .561, .578, .601, .98][j]],
+    shade: (u, v, i, j) => [.72, .962, 1, 1.05, 1.05, .81, .71, .56][j],
+  });
+  for (const i of [0, wall.length - 1]) {
+    g.grid('concrete', 1, 3, (u, v, k, j) => {
+      const [offset, z] = profile[j];
+      return corner(i, mix(offset, -offset, i ? u : 1 - u), z);
+    }, { uv: (u, v) => [u * .178, v * .412] });
+  }
   for (let i = 1; i < wall.length; i++) {
-    const a = add(wall[i - 1], [0, 0, .184]), b = add(wall[i], [0, 0, .184]);
-    g.beam('concrete', a, b, .178, .373);
-    g.beam('stoneWall', add(a, [0, 0, .189]), add(b, [0, 0, .189]), .181, .029);
-    g.barrier(a, b, .082);
+    if ([5, 12, 17].includes(i)) g.beam('concrete', corner(i, -.084, .388), corner(i, .084, .388), .009, .006, .37);
+    g.barrier(wall[i - 1], wall[i], .082);
   }
   // Sloped approach bends behind the tower. The film shows an outer row of
   // closely spaced round rails and intermittent low rails along the deck.
@@ -144,7 +159,7 @@ function curvedSeat(g, controls, material, thickness = .57, loop = false) {
 
 function picnicTable(g, x, y, angle) {
   const r = .485, z = .712;
-  g.rod('frame', [x, y, -.013], [x, y, z - .026], .069, 12);
+  g.shaft('frame', [x, y, -.013], [x, y, z - .026], .069, 12);
   g.rod('graphite', [x, y, z - .059], [x, y, z - .023], .212, 14);
   g.rod('woodDark', [x, y, z - .038], [x, y, z - .015], r, 42);
   // Rectangular slats are clipped to a common circle, with narrow seams.
@@ -196,10 +211,13 @@ function plaque(g, x, y, a, z = terrain(x, y)) {
   g.box('woodDark', add(p, [0, 0, .49]), [1.03, .06, .097], a);
   const normal = unit([Math.sin(a) * .55, -Math.cos(a) * .55, 1]);
   g.block('woodDark', origin, mul(dir, 1.13), mul(v, .69), mul(normal, .074));
-  // No guessed instructions or names on unreadable panels.
+  // Show the same schematic as the plan dialog on the otherwise unreadable
+  // panels, with a red dot at this sign. No invented names or instructions.
   g.block('sign', add(origin, mul(normal, .041)), mul(dir, .992), mul(v, .57), mul(normal, .012));
-  const cap = add(add(origin, mul(v, .211)), mul(normal, .056));
-  g.block('blueGlass', cap, mul(dir, .83), mul(v, .107), mul(normal, .009));
+  const point = (u, t, h = .05) => add(add(add(origin, mul(normal, h)), mul(dir, u * .986)), mul(v, t * .562));
+  g.quad('plan', point(-.5, -.5), point(.5, -.5), point(.5, .5), point(-.5, .5), 1, 1, 1);
+  g.disk('sign', point(5 * y / 384, -5 * x / 256, .052), normal, .023, 16);
+  g.disk('vermilion', point(5 * y / 384, -5 * x / 256, .055), normal, .016, 16);
   for (const side of [-1, 1]) {
     g.block('woodDark', add(add(origin, mul(dir, .531 * side)), mul(normal, .054)),
       mul(dir, .066), mul(v, .74), mul(normal, .078));
@@ -215,7 +233,8 @@ function lamps(g) {
   g.part('Garden lights');
   for (const [x, y, z] of [[-4.14, 9.38, 1.65], [13.07, -11.76, 0], [-4.74, 19.66, terrain(-4.74, 19.66)]]) {
     const p = [x, y, z];
-    g.rod('lamp', p, add(p, [0, 0, 4.09]), .072, 11, .052);
+    g.shaft('lamp', p, add(p, [0, 0, 4.09]), .072, 11, .052);
+    g.disk('lamp', add(p, [0, 0, 4.09]), [0, 0, 1], .052, 11);
     g.rod('lamp', add(p, [0, 0, -.32]), add(p, [0, 0, .064]), .18, 12);
     for (let i = 0; i < 3; i++) {
       const a = TAU * i / 3, tip = polar(p, a, .63, z + 4.47 + .21 * (i % 2));
@@ -274,9 +293,12 @@ export function addSite(g) {
   // Small notices by the stone stair are visible but not readable.
   for (const [x, y] of [[-5.77, 4.54]]) {
     const z = terrain(x, y);
-    g.rod('iron', [x, y, z - .089], [x, y, z + .789], .019, 7);
-    g.box('sign', [x, y, z + .727], [.23, .031, .321], -.84);
-    g.box('yellow', [x, y, z + .781], [.227, .036, .026], -.84);
+    g.rod('iron', [x, y, z - .089], [x, y, z + .873], .019, 8);
+    g.box('sign', [x, y, z + .798], [.228, .026, .38], -1.036);
+    g.box('yellow', [x, y, z + .806], [.197, .032, .029], -1.036);
+    for (const h of [.68, .692, .704, .716, .745, .841, .859, .88, .918]) {
+      g.box('concrete', [x, y, z + h], [h > .9 ? .113 : .166, .031, .005], -1.036, .48);
+    }
     g.obstacle([x, y], .096);
   }
   lamps(g);

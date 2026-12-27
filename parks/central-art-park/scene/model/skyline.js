@@ -8,53 +8,100 @@ function building(g, x, y, w, d, stories, orientation, style, rng) {
   const c = Math.cos(orientation), s = Math.sin(orientation);
   const at = (u, v, z) => [x + c * u - s * v, y + s * u + c * v, z];
   const wall = ['facade', 'brick', 'warmWall', 'facade'][style], light = .76 + .34 * rng();
+  const glass = ['blueGlass', 'window', 'window', 'seaGlass'][style];
   g.box(wall, at(0, 0, h / 2 - .08), [w, d, h + .16], orientation, light);
-  g.box('slate', at(0, 0, h + .07), [w + .33, d + .33, .14], orientation);
+  g.box('slate', at(0, 0, h + .07), [w + .33, d + .33, .14], orientation, .74);
   g.box(wall, at(-w * .17, d * .18, h + .97), [w * .37, d * .35, 1.92], orientation, light * .92);
+  if (style === 1) {
+    const tank = z => at(.32 * w, -.18 * d, z);
+    g.rod(wall, tank(h), tank(h + 1.56), 1.08, 10);
+    g.rod('slate', tank(h + 1.56), tank(h + 2.25), 1.25, 10, .28);
+  }
   if (style === 2) {
-    // Blank, warm feature wall where the view contains a large billboard.
-    g.box('plaster', at(0, -d / 2 - .07, h / 2 + 1.3), [w * .9, .18, h * .793], orientation, 1.22);
-    for (let i = 0; i < 6; i++) {
-      const px = (i / 6 - .42) * w * .9, ph = (i % 2 ? .67 : .78) * h;
-      g.box('warmWall', at(px, -d / 2 - .17, ph * .5 + 1.4), [.34, .03, ph], orientation, .94);
+    // Retain the recessed, warm panels without copying any advertising.
+    for (let j = 0; j < 3; j++) {
+      const row = (j + .5) * .246 * h + .091 * h, edge = -d / 2 - .128;
+      g.box('plaster', at(0, edge, row), [w * .915, .21, h * .243], orientation, .91);
+      for (let i = 0; i < 4; i++) {
+        const px = (i - 1.5) * .22 * w;
+        g.box(i === 1 ? 'brick' : 'warmWall', at(px, edge - .17, row),
+          [w * .215, .16, h * .232], orientation, .78 + .37 * rng());
+      }
     }
   }
   for (const k of [-1, 1]) {
-    if (style === 2 && k < 0) continue;
     for (let i = 0; i < stories; i++) {
-      const z = 3.43 + i * pitch, edge = k * (d / 2 + .03);
-      const count = style === 1 ? Math.floor(w / 2.12) : 1;
+      const z = 3.43 + i * pitch, edge = k * (d / 2 + .058);
+      const count = style === 1 ? Math.floor(w / 2.55) : 1;
+      const height = style === 3 ? 2.66 : style === 1 ? 1.54 : 1.77;
+      // Vary the row of the glazing sheet per storey. Order all four
+      // sides consistently even for single-sided material importers.
+      g.grid(glass, 1, 1, (u, v) => at(k * (w / 2 + .061), k * (u - .5) * d * .867, z + v * height), {
+        uv: (u, v) => [u * Math.round(d * .54), v + i], shade: .84 + .32 * rng(),
+      });
+      if (style === 2 && k < 0) continue;
       for (let j = 0; j < count; j++) {
-        const x0 = (j / count - .5) * w + .34, x1 = ((j + 1) / count - .5) * w - .34;
-        const z1 = z + (style === 3 ? 2.61 : 1.77);
-        g.quad(style === 0 ? 'blueGlass' : style === 3 ? 'seaGlass' : 'window',
-          at(x0, edge, z), at(x1, edge, z), at(x1, edge, z1), at(x0, edge, z1), .76 + .36 * rng());
+        const center = ((j + .5) / count - .5) * w, span = w / count - .61;
+        const panes = Math.max(1, Math.round(span / 1.52));
+        g.grid(glass, 1, 1, (u, v) => at(center - k * (u - .5) * span, edge, z + v * height), {
+          uv: (u, v) => [u * panes + j + i % 3, v + i], shade: .81 + .44 * rng(),
+        });
+        if (style === 1 && rng() < .56) {
+          g.box('plaster', at(center - .22 * span, edge + .21 * k, z - .23), [.87, .49, .41], orientation);
+        }
       }
-      if (style === 0 || style === 3) g.box('facade', at(0, edge, z - .19), [w, .31, .29], orientation, light);
-      const u = k * (w / 2 + .014);
-      g.quad('window', at(u, -d * .41, z), at(u, d * .41, z), at(u, d * .41, z + 1.69), at(u, -d * .41, z + 1.69), .81 + .21 * rng());
+      g.box(wall, at(0, edge, z - .11), [w, .37, .19], orientation, light * 1.07);
     }
-    if (style !== 1) {
-      const step = style === 3 ? w / 4 : 1.79;
-      for (let u = -w / 2; u <= w / 2; u += step)
-        g.box(wall, at(u, k * (d / 2 + .039), h * .5), [style === 3 ? .67 : .074, .183, h], orientation, .983);
+    if (style === 3) {
+      for (let i = 0; i <= 4; i++) {
+        g.box(wall, at(w * (i / 4 - .5), k * (d / 2 + .148), h * .5), [.56, .28, h], orientation, .93);
+      }
     }
   }
 }
 
 function warehouses(g) {
   for (let i = 0; i < 3; i++) {
-    const x = 9.55 + i * 7.81, y = 35.3;
-    g.box('plaster', [x, y, 1.88], [7.77, 7.22, 3.76]);
+    const x = 36.92, y = 32.64 - i * 8.29, front = x - 3.77;
+    g.box('facade', [x, y, 1.88], [7.54, 8.22, 3.76], 0, .86);
     for (const side of [-1, 1]) {
-      g.quad('slate', [x, y - 3.82, 5.29], [x + 4.04 * side, y - 3.82, 3.73],
-        [x + 4.04 * side, y + 3.82, 3.73], [x, y + 3.82, 5.29]);
-      g.quad('plaster', [x, y - 3.61, 3.75], [x + 3.91 * side, y - 3.61, 3.75],
-        [x + 3.91 * side, y - 3.61, 3.76], [x, y - 3.61, 5.25]);
+      const eave = y + 4.13 * side;
+      g.beam('slate', [x, y, 5.92], [x, eave, 3.74], 8.46, .173, .69);
+      for (const end of [-1, 1]) {
+        const face = x + 3.77 * end;
+        g.quad('facade', [face, y, 3.75], [face, eave, 3.75],
+          [face, eave, 3.76], [face, y, 5.91], .85);
+      }
+      g.beam('slate', [front - .47, y, 5.91], [front - .47, eave, 3.74], .12, .204, .61);
+      g.box('slate', [front - .14, y + 3.81 * side, 1.93], [.29, .22, 3.86], 0, .76);
+      g.grid('window', 1, 1, (u, v) => [front - .055, y + 2.83 * side + (.5 - u) * 1.4, 1.19 + v * 1.51], {
+        uv: (u, v) => [u + i, v + 1], shade: .68,
+      });
     }
-    g.rod('window', [x, y - 3.68, 3.74], [x, y - 3.62, 3.74], .49, 14);
-    g.box('slate', [x, y - 3.62, 1.32], [3.8, .06, 2.64]);
+    g.rod('concrete', [front - .1, y, 4.06], [front - .27, y, 4.06], .75, 16);
+    g.disk('slate', [front - .28, y, 4.06], [-1, 0, 0], .618, 16, .53);
+    for (let j = -2; j <= 2; j++) {
+      g.box('plaster', [front - .302, y, 4.06 + j * .19], [.063, 1.26 - .152 * Math.abs(j), .05], 0, .69);
+    }
+    g.box('slate', [front - .07, y, 1.49], [.17, 3.83, 2.98], 0, .62);
+    g.box('slate', [front - .41, y, 3.11], [.96, 4.18, .12], 0, .72);
+    g.box('concrete', [front - .17, y, 1.47], [.089, .087, 2.94], 0, .82);
   }
+}
+
+// A handful of points define a low, uneven strip instead of one long
+// ruler-straight box across the horizon. Its top and flanks share normals.
+function border(g, edge, start, end, vertical, height = .94) {
+  const profile = [[-1, -.15], [-.984, .57], [-.83, .93], [0, 1], [.83, .92], [.99, .57], [1, -.15]];
+  g.grid('hedge', Math.ceil((end - start) * 1.25), 6, (u, v, i, j) => {
+    const t = start + u * (end - start), [offset, h] = profile[j];
+    const w = offset * (.59 + .056 * Math.cos(3.67 * t)) + .065 * Math.sin(t * 1.78);
+    const z = h * height * (.94 + .11 * Math.sin(t * .79) + .092 * Math.cos(t * 3.14));
+    return vertical ? [edge - w, t, z] : [t, edge + w, z];
+  }, {
+    shade: (u, v) => .54 + .44 * Math.sin(v * Math.PI) + .12 * Math.cos(u * end * 1.6),
+    uv: (u, v) => [u * (end - start), v * 2.86],
+  });
 }
 
 // Low secondary crowns close the view beneath the taller tree belt. They
@@ -95,14 +142,21 @@ export function addSkyline(g) {
   g.part('City context');
   const rng = randomStream(1149);
   const blocks = [
-    [57, 22.5, 26, 12, 10, -1.37, 0], [48, 38, 19.55, 11, 12, -1.12, 3],
-    [28.4, 42.8, 17.19, 12, 9, -.46, 2], [15.43, 48.41, 14.71, 9, 6, -.12, 1],
+    [60, 8.2, 20, 12, 10, -1.37, 0], [56, 25.8, 12.91, 10, 7, -1.08, 3],
+    [43, 35, 14.73, 9.23, 7, -.87, 2], [57, 46.3, 15.44, 11.16, 12, -.87, 0],
+    [29.5, 44.1, 11.8, 9.7, 4, -.53, 1], [11.41, 52.38, 14.71, 9, 4, -.12, 1],
     [2, 65.1, 11.68, 11, 5, .01, 1], [-16.15, 73.97, 14, 8.7, 7, -.26, 3],
-    [45.61, 4.38, 14.3, 7.3, 6, -1.39, 1], [66, -6, 13, 6, 4, -1.42, 1],
-    [58, -27, 14.4, 10, 3, -1.96, 0], [63, -41, 22.46, 10, 6, -1.72, 1],
+    [64.61, -10.48, 12.47, 7.3, 3, -1.39, 1], [66, -22, 11.35, 6, 3, -1.42, 3],
+    [72, -34, 10.1, 8, 2, -1.96, 1],
     [-28.1, 62.3, 13, 19, 7, .85, 1], [-45.35, -18.4, 15, 8.12, 7, 1.51, 1],
   ];
   for (const b of blocks) building(g, ...b, rng);
+  // The small stepped silhouette beyond the railway path.
+  for (let i = 0; i < 3; i++) {
+    const w = 7.26 - 1.31 * i;
+    g.box('slate', [70, -43, i ? 13.19 + i * 1.19 : 6.73], [w, w, i ? 1.21 : 13.8], -.61, .8);
+  }
+  g.rod('slate', [70, -43, 16.06], [70, -43, 18.91], 2.32, 8, .13);
   warehouses(g);
   g.rod('brick', [-7.1, 56.36, -.17], [-7.1, 56.36, 27.7], 1.07, 13, .657);
   for (let i = 0; i < 4; i++) g.hoop('slate', [-7.1, 56.36, 24.54 + i], [0, 0, 1], .687, .034, 15, 5);
@@ -113,10 +167,14 @@ export function addSkyline(g) {
     g.rod('concrete', [-34.86, y, -.03], [-34.86, y, 5.85], .771, 14, .896);
   }
   for (const side of [-1, 1]) {
-    g.box('hedge', [side * 32.63, 0, .386], [1.16, 83.1, .83]);
-    g.box('hedge', [0, side * 38.14, .359], [66, 1.13, .782]);
-    g.box('paving', [side * 30.1, 0, .004], [2.32, 73, .014]);
+    border(g, side * 38.14, -33, 33, false);
+    g.box('paving', [side * 30.68, 0, .017], [2.63, 73, .037]);
   }
+  border(g, -32.63, -38.14, 38.14, true);
+  border(g, 24.61, -38.14, 38.14, true, .73);
+  g.box('slate', [27.35, 0, .004], [4.19, 76.3, .014], 0, 1.06);
+  g.box('concrete', [25.26, 0, .043], [.19, 76.31, .138]);
+  for (let y = -37; y < 38; y += 3.4) g.box('plaster', [27.35, y, .019], [.08, 1.65, .014]);
   // The path beyond the zipline meets a series of concrete seats and panels.
   g.part('Path end');
   for (let i = 0; i < 8; i++) {

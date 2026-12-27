@@ -23,13 +23,14 @@
     <button id="home" type="button">回起點</button>
   </div>
   <section id="tour" aria-label="遊具導覽" hidden>
-    <select id="select" aria-label="選擇遊具"></select>
-    <p id="description" aria-live="polite"></p>
     <div class="step">
-      <button id="prev" type="button">‹ 上一個</button>
+      <button id="prev" type="button" aria-label="上一個遊具" title="上一個遊具"></button>
+      <select id="select" aria-label="選擇遊具" aria-describedby="count"></select>
       <span id="count"></span>
-      <button id="next" type="button">下一個 ›</button>
+      <button id="details" type="button" aria-controls="description" aria-expanded="false">說明</button>
+      <button id="next" type="button" aria-label="下一個遊具" title="下一個遊具"></button>
     </div>
+    <p id="description" aria-live="polite"></p>
   </section>
   <nav aria-label="觀看方式">
     <button type="button" data-mode="walk">走走</button>

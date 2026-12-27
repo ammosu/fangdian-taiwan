@@ -14,7 +14,7 @@ function frames(g) {
       for (const side of [-1, 1]) {
         const base = [x + dx, y + leg * side, zipHeight(y + leg * side) - .064];
         const elbow = lerp(top, base, .088);
-        g.rod('blue', base, elbow, .064, 12);
+        g.shaft('blue', base, elbow, .064, 12);
         g.rod('graphite', add(elbow, [0, 0, -.028]), top, .069, 12);
         const axis = unit(sub(elbow, base));
         g.hoop('steel', lerp(base, elbow, .99), axis, .067, .006, 12, 5);

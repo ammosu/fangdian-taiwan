@@ -88,24 +88,34 @@ def vertex_shadows(meshes, rays):
     (ASSETS / "shade.bin").write_bytes(struct.pack("<I", len(header)) + header + output)
 
 
-def ground_shadows(meshes, size, rays):
-    world = scene(meshes, False)
-    xyz = meshes[G][0]
-    width = np.flatnonzero(xyz[:, 1] != xyz[0, 1])[0]
-    terrain = xyz.reshape(-1, width, 3)
-    xs = terrain[0, :, 0]
-    ys = terrain[:, 0, 1]
-    data = np.empty((size, size), dtype="float32")
-    coords = xs[0] + (np.arange(size, dtype="float32") + .5) * ((xs[-1] - xs[0]) / size)
-    ix = np.interp(coords, xs, np.arange(len(xs))).astype("float32")
-    iy = np.interp(coords[::-1], ys, np.arange(len(ys))).astype("float32")
-    # Cast at texel centres with the upper edge corresponding to +Y.
+def ground_samples(mesh, size):
+    """Sample the actual indexed surface, including coalesced flat areas."""
+    xyz, normals, faces = mesh
+    terrain = EmbreeScene()
+    TriangleMesh(terrain, xyz, faces)
+    extent = np.max(xyz[:, 0])
+    height = np.max(xyz[:, 2]) + 1
+    coords = ((np.arange(size, dtype="float32") + .5) * (2 / size) - 1) * extent
+    # Cast at texel centres with the upper edge corresponding to +Y. A
+    # missing sample indicates a crack in the terrain, not an AO fallback.
     for j in range(0, size, 96):
         x, y = np.meshgrid(coords, coords[::-1][j:j+96])
-        mx, my = np.meshgrid(ix, iy[j:j+96])
-        z = cv2.remap(terrain[:, :, 2], mx, my, cv2.INTER_LINEAR)
-        p = np.stack([x, y, z], axis=2).reshape(-1, 3)
-        normal = np.full_like(p, [0, 0, 1])
+        p = np.stack([x, y, np.full_like(x, height)], axis=2).reshape(-1, 3)
+        hit = terrain.run(p, np.full_like(p, [0, 0, -1]), output=True)
+        if np.any(hit["primID"] < 0):
+            raise ValueError(f"Ground does not cover all texels at row {j}")
+        p[:, 2] -= hit["tfar"]
+        u, v = hit["u"], hit["v"]
+        weights = np.stack([1 - u - v, u, v], axis=1)
+        normal = np.einsum("ijk,ij->ik", normals[faces[hit["primID"]]], weights)
+        normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+        yield j, p, normal
+
+
+def ground_shadows(meshes, size, rays):
+    world = scene(meshes, False)
+    data = np.empty((size, size), dtype="float32")
+    for j, p, normal in ground_samples(meshes[G], size):
         data[j:j+96] = shade(world, p, normal, rays, .004).reshape(-1, size)
         if j % 480 == 0:
             print("ground", j, "/", size, flush=True)

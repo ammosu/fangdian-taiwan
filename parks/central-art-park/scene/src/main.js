@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import park from '../../park.json' with { type: 'json' };
 import { loadScene } from './scene.js';
-import { Rig } from './controls.js';
+import { nearDistance, Rig } from './controls.js';
+import { Resolution } from './resolution.js';
 import { connectUI } from './ui.js';
 
 const canvas = document.getElementById('view');
@@ -17,13 +18,10 @@ async function start() {
   const renderer = new THREE.WebGLRenderer({
     canvas, antialias: true, preserveDrawingBuffer: query.has('shot'),
   });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
   const { scene, colliders } = await loadScene(small, p => { boot.querySelector('progress').value = p; });
   const camera = new THREE.PerspectiveCamera(58, 1, .045, 220);
-  let raf, time, lost = false, scale = Math.min(devicePixelRatio, small ? 1.5 : 2);
+  let raf, time, lost = false, width = 0, height = 0, scale;
+  const resolution = new Resolution(small, query.has('shot'));
   const requestDraw = () => {
     if (!raf && !lost) raf = requestAnimationFrame(frame);
   };
@@ -34,54 +32,62 @@ async function start() {
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    const maxPixels = small ? 1480000 : 3690000;
-    renderer.setPixelRatio(query.has('shot') ? scale : Math.min(scale, Math.sqrt(maxPixels / (w * h))));
-    renderer.setSize(w, h, false);
+    if (width && (w > h) !== (width > height)) rig.release();
+    width = w;
+    height = h;
+    scale = time = null;
+    resolution.resize(w, h, devicePixelRatio);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    rig.frameView();
     requestDraw();
   };
-  let slow = 0;
   function frame(t) {
     raf = 0;
-    if (lost) return;
+    if (lost || !width || !height) return;
     const dt = time ? (t - time) / 1000 : 1 / 60;
     const moving = rig.advance(Math.min(.09, dt));
+    const active = moving || rig.pointers.size > 0;
+    const ratio = resolution.sample(moving ? Math.min(.2, dt) : dt, active);
+    if (scale !== ratio) {
+      renderer.setDrawingBufferSize(width, height, ratio);
+      scale = ratio;
+    }
     scene.fog.density = rig.mode === 'orbit' ? .0049 : .0138;
     renderer.render(scene, camera);
-    time = moving ? t : null;
-    if (moving) {
-      slow = dt > .04 ? slow + 1 : 0;
-      if (slow > 12 && scale > .8 && !query.has('shot')) {
-        scale = Math.max(.8, scale * .8); slow = 0; resize();
-      }
-      requestDraw();
-    }
+    time = active ? t : null;
+    if (moving) requestDraw();
   }
-  addEventListener('resize', resize);
-  canvas.addEventListener('webglcontextlost', e => {
-    e.preventDefault();
+  const suspend = () => {
     lost = true;
     time = null;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
     rig.release();
     error('正在恢復 3D 畫面。若畫面未恢復，請重新整理。');
-  });
-  canvas.addEventListener('webglcontextrestored', () => {
+  };
+  const show = () => {
     lost = false;
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
-    requestDraw();
+    resize();
+    if (raf) cancelAnimationFrame(raf);
+    frame(performance.now());
     boot.hidden = true;
-  });
-  resize();
+  };
+  addEventListener('resize', resize);
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); suspend(); });
+  canvas.addEventListener('webglcontextrestored', show);
   if (!query.has('shot') || query.has('ui')) {
     connectUI(rig);
     document.getElementById('ui').hidden = false;
   }
-  if (raf) cancelAnimationFrame(raf);
-  frame(performance.now());
-  boot.hidden = true;
+  // A phone can lose its context while assets are still being fetched,
+  // before the page has installed its own event listeners.
+  if (renderer.getContext().isContextLost()) suspend();
+  else show();
   // Same capture switch as the Dahan scene, for checking camera matches.
   if (query.has('shot')) {
     window.park = {
@@ -92,6 +98,7 @@ async function start() {
         camera.position.set(...pos);
         camera.lookAt(...look);
         camera.fov = fov;
+        camera.near = nearDistance(pos[2]);
         camera.updateProjectionMatrix();
         renderer.render(scene, camera);
       },

@@ -6,7 +6,7 @@ export const TAU = 2 * Math.PI;
 export const add = (p, q) => [p[0] + q[0], p[1] + q[1], p[2] + q[2]];
 export const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
 export const mul = (v, k) => [v[0] * k, v[1] * k, v[2] * k];
-export const len = v => Math.hypot(...v);
+export const len = v => Math.hypot(v[0], v[1], v[2]);
 export const unit = v => mul(v, 1 / (len(v) || 1));
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a, b) => [
@@ -46,8 +46,11 @@ export function frames(points, axis) {
 }
 export const ringPoint = (f, r, a) => add(f.p, add(mul(f.normal, r * Math.cos(a)), mul(f.up, r * Math.sin(a))));
 
-// A part is a meaningful, independently editable component in the GLB.
-// Only one indexed mesh per (part, material) is needed at runtime.
+// Avoid allocating argument arrays for every vertex in the inner loops.
+export const append3 = (out, v) => out.push(v[0], v[1], v[2]);
+
+// Keep independently editable components for the GLB. The browser groups
+// these by finish and visibility after the vertex shading has been applied.
 export class MeshBuilder {
   constructor() {
     this.parts = new Map();
@@ -70,8 +73,9 @@ export class MeshBuilder {
   quad(m, a, b, c, d, shade = 1, u = len(sub(b, a)), v = len(sub(d, a))) {
     const g = this.data(m), i = g.position.length / 3;
     const n = unit(cross(sub(b, a), sub(d, a)));
-    g.position.push(...a, ...b, ...c, ...d);
-    g.normal.push(...n, ...n, ...n, ...n);
+    append3(g.position, a); append3(g.position, b);
+    append3(g.position, c); append3(g.position, d);
+    for (let j = 0; j < 4; j++) append3(g.normal, n);
     g.uv.push(0, 0, u, 0, u, v, 0, v);
     g.color.push(shade, shade, shade, shade);
     g.index.push(i, i + 1, i + 2, i, i + 2, i + 3);
@@ -85,20 +89,23 @@ export class MeshBuilder {
       for (let i = 0; i <= nx; i++) {
         const u = i / nx, v = j / ny, p = param(u, v, i, j);
         P.push(p);
-        g.position.push(...p);
-        g.uv.push(...(uv ? uv(u, v, i, j, p) : [u, v]));
+        append3(g.position, p);
+        if (uv) {
+          const tex = uv(u, v, i, j, p);
+          g.uv.push(tex[0], tex[1]);
+        } else g.uv.push(u, v);
         g.color.push(typeof shade === 'function' ? shade(u, v, i, j, p) : shade);
       }
     }
     for (let j = 0; j <= ny; j++) {
       for (let i = 0; i <= nx; i++) {
         const k = j * stride + i, a = base + k;
-        if (normal) g.normal.push(...normal(i / nx, j / ny, i, j, P[k]));
+        if (normal) append3(g.normal, normal(i / nx, j / ny, i, j, P[k]));
         else {
           const l = i ? k - 1 : wrapU ? k + nx - 1 : k;
           const r = i < nx ? k + 1 : wrapU ? k - nx + 1 : k;
           const down = j ? k - stride : k, up = j < ny ? k + stride : k;
-          g.normal.push(...unit(cross(sub(P[r], P[l]), sub(P[up], P[down]))));
+          append3(g.normal, unit(cross(sub(P[r], P[l]), sub(P[up], P[down]))));
         }
         if (j < ny && i < nx) g.index.push(a, a + 1, a + stride + 1, a, a + stride + 1, a + stride);
       }
@@ -127,11 +134,11 @@ export class MeshBuilder {
   disk(m, p, n, r, sides = 20, shade = 1) {
     const X = unit(cross(Math.abs(n[2]) < .95 ? [0, 0, 1] : [0, 1, 0], n)), Y = cross(n, X);
     const g = this.data(m), base = g.position.length / 3;
-    g.position.push(...p); g.normal.push(...n); g.uv.push(r, r); g.color.push(shade);
+    append3(g.position, p); append3(g.normal, n); g.uv.push(r, r); g.color.push(shade);
     for (let i = 0; i <= sides; i++) {
       const x = r * Math.cos(i * TAU / sides), y = r * Math.sin(i * TAU / sides);
-      g.position.push(...add(p, add(mul(X, x), mul(Y, y))));
-      g.normal.push(...n); g.uv.push(x + r, y + r); g.color.push(shade);
+      append3(g.position, add(p, add(mul(X, x), mul(Y, y))));
+      append3(g.normal, n); g.uv.push(x + r, y + r); g.color.push(shade);
       if (i) g.index.push(base, base + i, base + i + 1);
     }
   }
@@ -142,8 +149,9 @@ export class MeshBuilder {
     for (let i = 0; i <= sides; i++) {
       const t = i * TAU / sides, d = add(mul(x, Math.cos(t)), mul(y, Math.sin(t)));
       const normal = r === r2 ? d : unit(add(d, mul(n, (r - r2) / L)));
-      g.position.push(...add(a, mul(d, r)), ...add(b, mul(d, r2)));
-      g.normal.push(...normal, ...normal);
+      append3(g.position, add(a, mul(d, r)));
+      append3(g.position, add(b, mul(d, r2)));
+      append3(g.normal, normal); append3(g.normal, normal);
       g.uv.push(r * t, 0, r * t, L); g.color.push(shade, shade);
       const k = base + i * 2;
       if (i) g.index.push(k - 2, k, k + 1, k - 2, k + 1, k - 1);
@@ -152,6 +160,16 @@ export class MeshBuilder {
       this.disk(m, a, mul(n, -1), r, sides, shade);
       this.disk(m, b, n, r2, sides, shade);
     }
+  }
+  // Long supports often have both ends embedded in a clamp or the ground.
+  // Give the exposed shaft its own light samples for baked vertex shading.
+  shaft(m, a, b, r, sides = 10, r2 = r, shade = 1) {
+    const f = frames([a, b])[0], axis = sub(b, a), height = len(axis);
+    const levels = [0, .051, .24, .524, .816, .945, 1];
+    this.grid(m, sides, levels.length - 1, (u, v, i, j) => {
+      const t = levels[j];
+      return add(ringPoint(f, mix(r, r2, t), u * TAU), mul(axis, t));
+    }, { wrapU: true, shade, uv: (u, v, i, j) => [u * r * TAU, levels[j] * height] });
   }
   tube(m, path, radius, sides = 8, shade = 1, axis) {
     const rows = frames(path, axis);

@@ -16,6 +16,12 @@ export function connectUI(rig) {
   $('home').onclick = () => rig.home();
   $('prev').onclick = () => rig.setStop(rig.stop - 1);
   $('next').onclick = () => rig.setStop(rig.stop + 1);
+  const details = $('details');
+  details.onclick = () => {
+    const expanded = details.getAttribute('aria-expanded') !== 'true';
+    details.setAttribute('aria-expanded', String(expanded));
+    details.textContent = expanded ? '收起' : '說明';
+  };
   const help = {
     walk: touch ? '左側拖曳走路，右側拖曳轉頭' : '拖曳轉頭，W A S D 或方向鍵走路，Shift 快走',
     orbit: touch ? '拖曳轉動，兩指縮放' : '拖曳轉動，滾輪縮放',

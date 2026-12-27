@@ -1,12 +1,15 @@
 import * as THREE from 'three';
-import { assetUrl } from './assets.js';
+import { loadTexture } from './assets.js';
+import manifest from '../assets/scene.json' with { type: 'json' };
 
 // Use the plan for the broad colour boundaries and a second UV scale for
 // millimetre detail. RGB pack grass, bark chips and gravel into one sample.
-export async function groundDetail(loader, small) {
-  const [surface, detail] = await Promise.all(['surfaces', 'aggregate'].map(key => loader.loadAsync(assetUrl(key + '.webp'))));
+export async function groundDetail(small) {
+  const [surface, detail] = await Promise.all([loadTexture('surfaces.webp'), loadTexture('aggregate.webp')]);
   detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
   detail.anisotropy = small ? 2 : 8;
+  // The portable GLB bake reads these same blend coefficients.
+  const { strength, slab } = manifest.aggregate;
   return material => {
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, { surfaceMap: { value: surface }, detailMap: { value: detail } });
@@ -16,7 +19,7 @@ export async function groundDetail(loader, small) {
           vec3 weights = texture2D(surfaceMap, vMapUv).rgb;
           float slab = max(0.0, 1.0 - dot(weights, vec3(1.0)));
           vec3 grains = texture2D(detailMap, vMapUv * 36.0).rgb - .5;
-          float grit = dot(weights * vec3(1.56, 2.21, 2.07), grains) + slab * dot(grains, vec3(.18));
+          float grit = dot(weights * vec3(${strength.join(', ')}), grains) + slab * dot(grains, vec3(${slab}));
           diffuseColor.rgb *= max(.21, 1. + grit);
         `)
         .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>

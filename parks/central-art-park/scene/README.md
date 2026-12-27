@@ -19,12 +19,14 @@ npm run serve
 
 | 模式 | 電腦 | 觸控 |
 |---|---|---|
-| 走走 | 拖曳轉頭，W、A、S、D 前後左右移動，方向鍵前後走或轉向，Shift 快走 | 在畫面左側拖曳移動，右側拖曳轉頭 |
+| 走走 | 拖曳轉頭，W、A、S、D 前後左右移動，方向鍵前後走或轉向，Shift 快走 | 左側拖得越遠走得越快，右側拖曳轉頭，兩手可同時操作 |
 | 俯瞰 | 拖曳轉動，滾輪縮放 | 拖曳轉動，雙指縮放 |
-| 看遊具 | 選站名或上一個、下一個 | 同左，點「走走」可從該站繼續逛 |
+| 看遊具 | 選站名或左右箭頭換站，拖曳轉頭 | 點站名或左右箭頭換站，橫放手機時可用「說明」展開文字 |
 | 平面圖 | 選擇圖上編號或站名，Esc 關閉 | 點選編號或站名，點「關閉」返回 |
 
-紅點和箭頭是目前的視點與朝向。按 Home 鍵或點「回起點」回到木棧道。直向窄螢幕的起點沿棧道稍微後移，方便同時看見兩座塔。穿過低矮的拱洞時，模型會自動降低視點。網站可用 `?at=tube-a`、`?at=tunnel` 等參數直達各站，或用 `?mode=orbit` 直接俯瞰。
+平面圖上的紅點和箭頭是目前的視點與朝向。小螢幕會略微拉開相鄰的編號，點在兩個編號之間時會選較近的一站。到站後點「走走」可從該處繼續逛。按 Home 鍵或點「回起點」回到木棧道。網站可用 `?at=tube-a`、`?at=tunnel` 等參數直達各站，或用 `?mode=orbit` 直接俯瞰。
+
+直向和接近方形的螢幕從棧道較後方出發，方便同時看見兩座塔。旋轉手機時會重新取景，已手動轉頭的視線會保留。上下石階和木棧道時視點逐漸升降，穿過低矮的拱洞時會自動降低。俯瞰高度增加時，程式會把近裁切面往前推，減少遠處步道和鞦韆地墊的閃紋。
 
 ### 單檔離線版
 
@@ -54,14 +56,16 @@ node parks/central-art-park/scene/tools/offline.mjs .work/central-art-park.html
 
 滑索的黃帶只反映影片拍攝時所見。遊具開放狀態、使用條件和動線以現場公告為準。模型可步行查看遊具，沒有乘坐或攀爬模擬。碰撞範圍和自動降低的視點只服務於虛擬遊覽。
 
-影片與抽出的畫面只用於比對。網站、貼圖、匯出檔均未收錄原片、人物、現場音訊或告示板原稿。樹葉、鋪面、金屬、網面與天空由程式繪製。封面直接從 3D 場景轉出。
+影片與抽出的畫面只用於比對。網站、貼圖、匯出檔均未收錄原片、人物、現場音訊或告示板原稿。模型中的告示板使用本站的平面圖。樹葉、鋪面、金屬、網面、樓房窗格與天空由程式繪製。封面直接從 3D 場景轉出。
 
 ## 更新模型
 
-- [model/park.js](model/park.js) 組合場景，各區域的生成程式放在 `model/`。模型的 +Z 朝上，面向草坡時 +X 朝右、+Y 朝前。[mesh.js](model/mesh.js) 依部件與材質合併網格，同時記錄地面碰撞線段。
+- [model/park.js](model/park.js) 組合場景，各區域的生成程式放在 `model/`。瀏覽器分區產生場景，讓貼圖能同時解碼。[src/assets.js](src/assets.js) 優先使用 `ImageBitmap`，無法解碼時改用一般圖片載入。模型的 +Z 朝上，面向草坡時 +X 朝右、+Y 朝前。[mesh.js](model/mesh.js) 依部件與材質合併網格，同時記錄地面碰撞線段。
 - [ground.js](model/ground.js)、[boardwalk.js](model/boardwalk.js) 和 [tunnel.js](model/tunnel.js) 提供步行高度。調整地形或遊具時也要檢查攝影機路線。
 - [park.json](../park.json) 的 `equipment[].view` 是視點與目標。地圖用 `[y / 2, -x / 2]`，讓草坡在圖的右側。[plan.json](../plan.json) 同時供詳情頁、3D 定位圖和地面色圖使用。標為 `overlay` 的形狀只畫在平面圖，實景會另外生成相應網格。
-- [assets/scene.json](assets/scene.json) 定義材質、貼圖與平鋪尺寸。[src/scene.js](src/scene.js) 載入貼圖與陰影，[src/controls.js](src/controls.js) 管理移動和碰撞。畫面停止時暫停繪製。
+- [assets/scene.json](assets/scene.json) 定義材質、貼圖與平鋪尺寸。[src/scene.js](src/scene.js) 載入貼圖與陰影，依表面光澤選用漫反射或反光材質。地面遮蔽圖在瀏覽器只上傳紅色通道。
+- [src/batches.js](src/batches.js) 在瀏覽器合併同材質網格，以 16 位元整數儲存法線，每個頂點的色彩通道各佔一個位元組。大片地面、步道與樹叢按位置分區，略過視野外的部分。投影時仍使用完整網格，GLB 也保留原本的物件分組。
+- [src/controls.js](src/controls.js) 管理鏡頭、移動和碰撞。[src/resolution.js](src/resolution.js) 在移動連續變慢時降低繪製解析度，停下後恢復該裝置的解析度上限，畫面靜止時暫停繪製。
 
 ### 重新產生材質與光照
 
@@ -73,13 +77,13 @@ python -B parks/central-art-park/scene/tools/detail.py
 python -B parks/central-art-park/scene/tools/finishes.py
 python -B parks/central-art-park/scene/tools/foliage.py
 python -B parks/central-art-park/scene/tools/sky.py
-python -B parks/central-art-park/scene/tools/bake.py .work/central-light 2304 112
+python -B parks/central-art-park/scene/tools/bake.py .work/central-light 2304 128
 python -B parks/central-art-park/scene/tools/probe.py .work/central-light
 npm test
 npm run build
 ```
 
-只改幾何時，從 `bake.py` 開始即可。若連地面色塊或鋪面都改了，先更新平面圖和 `textures.py` 的輸出。光照工具計算頂點遮蔽、地面陰影圖和金屬反射所需的環境貼圖。即使頂點數目不變，移動物件後也需要重算。
+只改幾何時，從 `bake.py` 開始即可。若連地面色塊或鋪面都改了，先更新平面圖和 `textures.py` 的輸出。光照工具沿模型表面計算頂點遮蔽、地面明暗和金屬反射所需的環境貼圖。即使頂點數目不變，移動物件後也需要重算。
 
 ### GLB 與 Blender
 
@@ -90,16 +94,16 @@ node parks/central-art-park/scene/tools/export.mjs .work/central-art-park.glb .w
 blender -b --factory-startup --python-exit-code 1 -P parks/central-art-park/scene/tools/blender.py -- .work/central-art-park.glb .work/central-art-park.blend
 ```
 
-GLB 可直接匯入 Blender。第二行另以背景程序把 GLB 整理為九個集合，打包貼圖，加入日光、七個攝影機和一份「模型說明」。已用 Blender 5.3.1 測試。在 Blender 內可按數字鍵盤 0 查看主攝影機、按 F12 渲染。瀏覽器、GLB 檢視器和 Blender 使用不同的光照方式，反光、陰影及透光效果會有差異。網站的修改來源為 `model/`，在 Blender 裡編輯不會自動同步回網頁。
+GLB 可直接匯入 Blender。第二行另以背景程序把 GLB 整理為九個集合，打包貼圖，加入與網頁共用的天空、日光、遠景薄霧、七部攝影機和一份「模型說明」。已用 Blender 5.3.1 測試。在 Blender 內可按數字鍵盤 0 查看主攝影機、按 F12 渲染。瀏覽器、GLB 檢視器和 Blender 使用不同的光照方式，反光、陰影及透光效果會有差異。網站的修改來源為 `model/`，在 Blender 裡編輯不會自動同步回網頁。
 
 ### 檢查與取景
 
-`npm test` 會檢查網格索引、三角形朝向、法線、材質、貼圖、陰影長度、地面內插、石塊與滑道的間距、石階、拱洞和兩個起點到 11 站的步行連通性。地面內插的誤差只比較模型與程式內的地形函式，不能當作現地精度。
+`npm test` 會核對網頁和光照工具產生的模型是否一致，並檢查網格索引、三角形朝向、法線、材質、貼圖、陰影長度、地面內插、石塊與滑道的間距、石階、拱洞、草坡邊界和兩個起點到 11 站的步行連通性。另以多個視角檢查網格合併後是否漏畫，並在不同螢幕比例檢查雙塔與滑道取景、高空深度精度、平面圖編號間距、觸控搖桿和靜止時的解析度。地面內插的誤差只比較模型與程式內的地形函式，不能當作現地精度。
 
 在 3D 網址後加 `?shot` 可隱藏操作介面，載入後用 `window.park.freeView(視點, 目標, 垂直視角)` 取景。封面採 16:9，以以下視角轉出。
 
 ```js
-window.park.freeView([9.51, -9.91, 3.78], [4.18, 7.52, 2.82], 41.9)
+window.park.freeView([6.8, -9.94, 3.33], [4.22, 7.18, 2.91], 41.5)
 ```
 
 ## 授權

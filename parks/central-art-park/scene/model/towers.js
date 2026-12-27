@@ -1,8 +1,8 @@
 import { TAU, add, mul, unit, cross, polar, lerp, mix, smooth, spline, frames, ringPoint } from './mesh.js';
 
 export const towers = [
-  { name: 'A', x: 4.38, y: 10.78, floor: 4.50, top: 8.60, base: 1.65, angle: -.055 },
-  { name: 'B', x: 10.25, y: 8.63, floor: 3.39, top: 7.43, base: 2.50, angle: -.08 },
+  { name: 'A', x: 4.38, y: 10.78, floor: 4.50, top: 8.60, base: 1.65, angle: -.035, length: 6.91 },
+  { name: 'B', x: 10.25, y: 8.63, floor: 3.39, top: 7.43, base: 2.50, angle: -.047, length: 5.75 },
 ];
 const up = [0, 0, 1];
 
@@ -74,10 +74,10 @@ function chimney(g, tower) {
   }
   for (let k = 0; k < 4; k++) {
     const a = phase + k * Math.PI / 2;
-    g.rod('frame', edge(a, 0), edge(a, 5), .088, 12, .072);
+    g.shaft('frame', edge(a, 0), edge(a, 5), .088, 12, .072);
     const p = polar(center, a, name === 'A' ? 1.92 : 1.32, base - .09);
     const foot = polar(center, a, 1, floor);
-    g.rod('frame', p, foot, .106, 12, .086);
+    g.shaft('frame', p, foot, .106, 12, .086);
     g.rod('steel', p, add(p, [0, 0, .14]), .154, 16);
     g.barrier(p, lerp(p, foot, .6), .12);
     for (let n = 0; n <= 5; n++) {
@@ -145,14 +145,13 @@ function passage(g, name, controls, sections, radius) {
 }
 
 function slide(g, tower) {
-  const { x, y, floor, angle, name } = tower, high = name === 'A';
+  const { x, y, floor, angle, name, length: d } = tower;
   g.part('Tube slide ' + name);
   const r = .419, drop = floor + .46;
   const local = (d, h, side = 0) => [
     x + d * Math.sin(angle) + side * Math.cos(angle),
     y - d * Math.cos(angle) + side * Math.sin(angle), h,
   ];
-  const d = high ? 7.11 : 5.66;
   const path = spline([
     local(.76, drop), local(1.18, drop - .03), local(1.76, drop - .24),
     local(d - 1.36, 1.49), local(d - .68, 1.01), local(d - .25, .874), local(d, .818),
@@ -164,53 +163,72 @@ function slide(g, tower) {
   g.grid('inside', 28, row.length - 1, (u, v, i, j) => ringPoint(row[j], r - .012, -TAU * u), {
     wrapU: true, shade: (u, v) => .058 + .77 * v ** 14,
   });
-  for (const j of [2, 5, 8, 15, 22, 29, 36, 40, 43]) {
+  for (const j of [2, 5, 8, 15, 22, 30, 38]) {
     const f = row[j];
-    g.hoop('steel', f.p, f.tangent, r + .006, .018, 28, 6);
-    for (let k = 0; k < 6; k++) {
-      const a = k * TAU / 6 + Math.PI / 6;
+    g.hoop('steel', f.p, f.tangent, r + .004, j < 10 ? .017 : .012, 32, 6);
+    const pins = j < 10 ? 6 : 4;
+    for (let k = 0; k < pins; k++) {
+      const a = k * TAU / pins + Math.PI / 6;
       const pin = ringPoint(f, r + .025, a);
       g.rod('steel', add(pin, mul(f.tangent, -.052)), add(pin, mul(f.tangent, .052)), .024, 7);
     }
   }
   // Continuous transition from a round pipe to a shallow U-shaped run-out.
+  // Carry the rolled edge around the front return in the local slide frame.
+  const run = 2.34, bend = .064;
   const lip = (u, t, offset = 0) => {
-    const open = smooth(0, .32, t), flat = smooth(.1, .85, t);
+    const open = smooth(0, .315, t), flat = smooth(.083, .786, t);
     const a = (u - .5) * Math.PI * (2 - open);
     const side = mix(r * Math.sin(a), (u - .5) * .98, flat);
-    const z = mix(.818 - r * Math.cos(a), .319 + .08 * (2 * u - 1) ** 6, flat) - .019 * t;
+    const z = mix(.818 - r * Math.cos(a), .319 + .047 * (2 * u - 1) ** 6, flat) - .024 * t;
     const rim = ringPoint(row.at(-1), r, a - Math.PI / 2);
     const flatRim = local(d, .818 - r * Math.cos(a), r * Math.sin(a));
     const correction = mul(rim.map((v, i) => v - flatRim[i]), 1 - smooth(0, .2, t));
-    return add(local(d + t * 2.32, z + offset, side), correction);
+    return add(local(d + t * (run - bend), z + offset, side), correction);
   };
-  g.grid('runout', 32, 32, (u, t) => lip(1 - u, t), {
-    uv: (u, t) => [u * 1.08, t * 2.32],
-    shade: (u, t) => (.29 + .71 * smooth(.008, .41, t)) * (.69 + .34 * smooth(.1, .24, Math.abs(u - .5))),
+  const apron = (u, j) => {
+    if (j <= 32) return lip(u, j / 32);
+    const a = Math.min(1, (j - 32) / 4) * Math.PI / 2;
+    const z = lip(u, 1)[2] - bend * (1 - Math.cos(a));
+    return local(d + run + bend * (Math.sin(a) - 1), z * Math.min(1, (39 - j) / 3), (u - .5) * .98);
+  };
+  g.grid('runout', 32, 39, (u, v, i, j) => apron(1 - u, j), {
+    uv: (u, v, i, j) => [.02 + .96 * u, j <= 32 ? .05 + .77 * j / 32 : j <= 36 ? .82 + .009 * (j - 32) : .856 + .04 * (j - 36)],
+    shade: (u, t) => (.21 + .81 * smooth(.004, .36, t)) * (.77 + .26 * smooth(.084, .251, Math.abs(u - .5))),
   });
-  for (const u of [0, 1]) g.tube('steel', Array.from({ length: 33 }, (_, i) => lip(u, i / 32)), .017, 7);
-  g.grid('runout', 20, 3, (u, v) => {
-    const p = lip(u, 1);
-    p[1] += .044 * (1 - v);
-    p[2] *= v;
-    return p;
-  });
-  for (const u of [.16, .84]) {
-    const p = lip(u, .56);
-    g.rod('steel', [p[0], p[1], 0], p, .021, 8);
-    g.rod('steel', local(d + 2.03, .005, (u - .5) * .91), lip(u, .93), .021, 8);
+  for (const u of [0, 1]) g.tube('steel', Array.from({ length: 40 }, (_, j) => apron(u, j)), .013, 7);
+  g.beam('concrete', local(d + run - .034, .007, -.478), local(d + run - .034, .007, .478), .144, .036, .79);
+  // A transverse saddle joins the two central supports. The short braces
+  // meet the fold at the end rather than protruding through the top sheet.
+  const saddle = i => lip(i / 32, 17 / 32, -.024);
+  g.tube('steel', Array.from({ length: 23 }, (_, i) => saddle(i + 5)), .014, 6);
+  for (const i of [5, 27]) {
+    const p = saddle(i), base = [p[0], p[1], -.012];
+    g.rod('steel', base, p, .018, 8);
+    g.rod('steel', base, add(base, [0, 0, .052]), .034, 10);
+    const u = i / 32;
+    g.rod('steel', local(d + 2.067, -.014, (u - .5) * .91), lip(u, .993, -.012), .017, 8);
   }
+  g.rod('steel', saddle(16), add(saddle(16), [0, 0, .023]), .054, 10);
   // Each upright is linked to the pipe by a pair of shallow crescent plates.
   for (const j of [11, 25, 42]) {
     const f = row[j], h = f.p[2];
     const across = [Math.cos(angle), Math.sin(angle), 0];
     const front = [Math.sin(angle), -Math.cos(angle), 0];
     const stretch = 1 / Math.hypot(f.tangent[0], f.tangent[1]);
+    g.grid('steel', 32, 1, (u, v) => add(ringPoint(f, r + .011, TAU * u), mul(f.tangent, (v - .5) * .124)), {
+      wrapU: true, shade: .82,
+    });
     for (const side of [-1, 1]) {
       const p = add(f.p, mul(across, .509 * side));
-      const top = [p[0], p[1], h + (j === 42 ? 1.37 : .906)];
-      g.rod('copper', [p[0], p[1], -.018], top, .049, 12);
-      g.rod('iron', top, add(top, [0, 0, .064]), .052, 10);
+      const top = [p[0], p[1], h + (j === 42 ? 1.303 : .906)];
+      const foot = [p[0], p[1], j === 42 ? .083 : -.018];
+      g.shaft('copper', foot, top, .049, 12);
+      g.rod('iron', top, add(top, [0, 0, .061]), .052, 10);
+      if (j === 42) {
+        g.rod('steel', [p[0], p[1], -.009], foot, .034, 10);
+        g.rod('steel', foot, add(foot, [0, 0, .03]), .053, 12);
+      }
       for (const k of [-1, 1]) {
         const point = (u, t, depth = .079) => {
           const a = u * TAU, b = Math.PI / 4 + t * .562 * Math.cos(a);
@@ -218,10 +236,10 @@ function slide(g, tower) {
           const x = side * r * Math.cos(b), z = k * r * Math.sin(b) * stretch;
           return add(add(add(f.p, mul(across, x)), [0, 0, z]), mul(front, depth));
         };
-        g.grid('clamp', 22, 2, (u, v) => point(u, 1, .041 + .038 * v), { wrapU: true });
+        g.grid('clamp', 18, 1, (u, v) => point(u, 1, .041 + .038 * v), { wrapU: true });
         for (const depth of [.041, .079]) {
           const reverse = side * k * (depth > .05 ? 1 : -1) < 0;
-          g.grid('clamp', 22, 3, (u, v) => point(reverse ? 1 - u : u, .001 + .999 * v, depth), {
+          g.grid('clamp', 18, 2, (u, v) => point(reverse ? 1 - u : u, .001 + .999 * v, depth), {
             wrapU: true,
           });
         }
@@ -236,7 +254,7 @@ function slide(g, tower) {
       g.rod('copper', add(center, mul(across, -.511)), add(center, mul(across, .511)), .045, 10);
     }
   }
-  g.barrier(local(1.55, 0), local(d + 1.96, 0), .585);
+  g.barrier(local(1.55, 0), local(d + run - .36, 0), .585);
 }
 
 export function addTowers(g) {

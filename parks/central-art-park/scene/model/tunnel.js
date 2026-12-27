@@ -1,11 +1,15 @@
 import { TAU, add, mix, smooth, lerp, spline, randomStream } from './mesh.js';
+import { spray, tree } from './trees.js';
 
 const start = -5.77, end = 7.38, length = 2.84, halfWidth = 1.024;
-const up = [0, 0, 1];
+const sections = [[start, 0, 28], [0, length, 16], [length, end, 20]];
+const stations = [start];
+for (const [a, b, n] of sections) for (let i = 1; i <= n; i++) stations.push(mix(a, b, i / n));
+const archSteps = 40, across = u => Math.cos(Math.PI * u);
 const elevation = u => .11 + 1.954 * smooth(start, -.26, u) * smooth(end, length + .35, u);
 const arch = t => 1.15 + .477 * Math.sqrt(Math.max(0, 1 - t * t));
 const width = u => halfWidth + .584 * smooth(-.17, -4.51, u) + .396 * smooth(length, end, u);
-const dim = u => 1 - .49 * smooth(-.52, 1.28, u) * smooth(length + .62, 1.49, u);
+const dim = u => 1 - .653 * smooth(-.51, 1.13, u) * smooth(length + .68, 1.76, u);
 
 // The track bends out of sight in the footage. Only the near approach and
 // portal are directly observed. Continue the curve to give a plausible exit.
@@ -16,8 +20,12 @@ export function tunnelAt(u, v, z = 0) {
   const offset = v / Math.hypot(dx, dy);
   // The entrance flares into the plaza on the tables side.
   const edge = Math.min(1, Math.max(0, -u / -start)) ** 2.2;
-  const left = edge * (.5 + .5 * v / width(u)), right = edge - left;
-  return [x - dy * offset + 1.4 * left - 1.03 * right, y + dx * offset + 3.51 * left + 1.158 * right, z];
+  const fraction = .5 + .5 * v / width(u), left = edge * fraction, right = edge - left;
+  // Sweep the near wall back around the table terrace. The tree mosaics
+  // are seen along its inside face from the deck.
+  const flare = fraction * smooth(-5.24, -3.58, u) * smooth(-.12, -3.23, u);
+  return [x - dy * offset + 1.4 * left - 1.03 * right + .149 * flare,
+    y + dx * offset + 3.51 * left + 1.158 * right + 1.12 * flare, z];
 }
 
 const axis = Array.from({ length: 26 }, (_, i) => tunnelAt(mix(-.23, length + .23, i / 25), 0));
@@ -31,20 +39,21 @@ export function eyeHeight(x, y) {
 }
 
 function portal(g, x, front) {
-  const outward = front ? -1 : 1;
-  g.grid('stoneWall', 40, 4, (u, v) => {
-    const t = (front ? 1 - u : u) * 2 - 1;
+  g.grid('stoneWall', archSteps, 4, (u, v) => {
+    const t = across(front ? u : 1 - u);
     return tunnelAt(x, halfWidth * t, mix(arch(t), elevation(x), v));
-  }, { uv: (u, v) => [u * halfWidth * 2, v * .95] });
-  const rim = Array.from({ length: 33 }, (_, i) =>
-    tunnelAt(x, halfWidth * Math.cos(i * Math.PI / 32), 1.15 + .477 * Math.sin(i * Math.PI / 32)));
-  g.tube('rim', rim, .026, 6);
+  }, { uv: (u, v, i, j, p) => [across(u) * halfWidth, p[2]] });
+  const rim = Array.from({ length: archSteps + 1 }, (_, i) => {
+    const t = across(i / archSteps);
+    return tunnelAt(x, halfWidth * t, arch(t));
+  });
+  g.tube('concrete', rim, .017, 6);
   if (front) {
-    for (let i = 0; i < 16; i++) {
-      const t = (i % 2 ? -1 : 1) * (.46 + .453 * Math.abs(Math.sin(i * 9.44 + i * .173)));
-      const z = mix(arch(t), elevation(x), .19 + .66 * (.5 + .5 * Math.cos(4.23 * i)));
-      const p = tunnelAt(x, t, z), q = tunnelAt(x + .015 * outward, t, z);
-      g.rod(i % 3 === 0 ? 'leafLamp' : 'mosaic', p, q, .029 + i % 4 * .007, 7);
+    for (let i = 0; i < 21; i++) {
+      const t = (i % 2 ? -1 : 1) * (.36 + .559 * Math.abs(Math.sin(i * 2.73)));
+      const z = mix(arch(t), elevation(x), .21 + .6 * (.5 + .5 * Math.cos(4.23 * i)));
+      tileLeaf(g, (s, h, d) => tunnelAt(x - d, t - s, z + h),
+        i * 2.24, .039 + i % 4 * .006, i % 3 ? 'leafLamp' : 'mosaic');
     }
   }
 }
@@ -52,16 +61,16 @@ function portal(g, x, front) {
 // The two splayed retaining walls continue as interior walls below the arch.
 const wallAt = (u, side, z, recess = 0) => tunnelAt(u, side * (width(u) - recess), z);
 function walls(g, side) {
-  for (const [a, b] of [[start, 0], [0, length], [length, end]]) {
+  for (const [a, b, count] of sections) {
     const height = u => a === 0 ? 1.15 : elevation(u);
     const U = t => mix(a, b, side > 0 ? t : 1 - t);
-    g.grid('stoneWall', 36, 9, (s, v) => wallAt(U(s), side, v * height(U(s)) - .002), {
+    g.grid('stoneWall', count, 9, (s, v) => wallAt(U(s), side, mix(-.016, height(U(s)), v)), {
       shade: (s, v) => mix(.79, 1, v) * dim(U(s)),
       uv: (s, v) => [s * (b - a), v * height(U(s))],
     });
     if (a !== 0) {
-      g.tube('rim', Array.from({ length: 31 }, (_, j) => {
-        const u = mix(a, b, j / 30);
+      g.tube('rim', Array.from({ length: count + 1 }, (_, j) => {
+        const u = mix(a, b, j / count);
         return wallAt(u, side, height(u));
       }), .067, 8);
     }
@@ -69,27 +78,51 @@ function walls(g, side) {
       g.barrier(wallAt(mix(a, b, i / 12), side, 0), wallAt(mix(a, b, (i + 1) / 12), side, 0), .081);
     }
   }
+  if (side < 0) {
+    // Shallow ledge inside the shaded return, behind the walking clearance.
+    const shelf = (t, z, d) => wallAt(.583 + t * 1.317, side, z, d);
+    g.grid('concrete', 9, 1, (u, v) => shelf(u, v * .429, .011), { shade: .19 });
+    for (let i = 0; i < 9; i++) {
+      g.beam('stoneWall', shelf(i / 9, .436, .094), shelf((i + 1) / 9, .436, .094), .211, .079, .79);
+    }
+    for (const t of [0, 1]) g.beam('concrete', shelf(t, .203, 0), shelf(t, .203, .184), .094, .406, .64);
+  }
+}
+
+// Shallow, pointed reliefs follow the local angle of the curved concrete.
+// The raised centre catches the light without a floating flat decal.
+function tileLeaf(g, at, angle, r, material) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  g.grid(material, 4, 2, (u, v) => {
+    const x = r * (2 * u - 1), y = r * (.034 + .398 * Math.sin(u * Math.PI)) * (2 * v - 1);
+    const depth = .009 + .014 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
+    return at(x * c - y * s, x * s + y * c, depth);
+  }, { uv: (u, v) => [2 * r * u, r * v], shade: (u, v) => .667 + .59 * v });
 }
 
 function relief(g) {
   g.part('Tunnel mosaic');
   const rng = randomStream(793);
   // Simplified branching tile motifs on the visible cheeks, without lettering.
-  for (const [u, side, size] of [[-2.74, 1, .54], [-1.61, 1, .83], [-.34, 1, .91], [1.45, 1, .78], [1.96, -1, .69]]) {
-    const at = (x, z) => wallAt(u + x * size, side, .09 + z * size, .012);
-    const branch = points => {
-      const path = spline(points.map(([x, z]) => at(x, z)), 10);
-      g.tube('tile', path, .028 * size, 6);
+  for (const [u, side, size] of [[-2.67, 1, .76], [-1.57, 1, 1.12], [-.57, 1, 1.31], [1.43, 1, .84], [2.23, -1, .73]]) {
+    const branch = (points, base) => {
+      const path = spline(points, 12);
+      g.grid('tile', 4, 12, (s, v, i, j) => {
+        const [x, z] = path[j], a = path[Math.max(0, j - 1)], b = path[Math.min(12, j + 1)];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const k = side * (2 * s - 1) * mix(base, .016, v) / Math.hypot(dx, dz);
+        return wallAt(u + (x + k * dz) * size, side, .033 + (z - k * dx) * size, .006 + .012 * Math.sin(Math.PI * s));
+      }, { uv: (s, v) => [2 * s * base, v * size], shade: 1.13 });
     };
-    branch([[0, 0], [-.041, .54], [.031, .84], [-.018, 1.17]]);
-    branch([[-.046, .47], [-.108, .69], [-.381, .846]]);
-    branch([[.002, .622], [.18, .86], [.37, .93]]);
-    for (let i = 0; i < 26; i++) {
+    branch([[0, 0], [-.041, .54], [.031, .84], [-.018, 1.17]], .085);
+    branch([[-.046, .47], [-.108, .69], [-.381, .846]], .043);
+    branch([[.002, .622], [.18, .86], [.37, .93]], .047);
+    for (let i = 0; i < 48; i++) {
       const a = rng() * TAU, r = Math.sqrt(rng());
-      const x = u + Math.cos(a) * r * size * .568, z = size * (.967 + Math.sin(a) * r * .36);
-      const p = wallAt(x, side, z, .007), q = wallAt(x, side, z, .022);
-      const material = ['mosaic', 'leafLamp', 'lamp', 'ochre', 'leafLamp'][i % 5];
-      g.rod(material, p, q, .029 + rng() * .032, 7);
+      const x = u + Math.cos(a) * r * size * .563, z = size * (1.012 + Math.sin(a) * r * .43);
+      if (z + .082 > (x >= 0 ? 1.15 : elevation(x)) || Math.abs(x) < .081) continue;
+      const material = ['mosaic', 'leafLamp', 'lamp', 'ochre', 'leafLamp', 'leafLamp'][i % 6];
+      tileLeaf(g, (s, h, d) => wallAt(x + side * s, side, z + h, d), a + .69, .04 + rng() * .042, material);
     }
   }
   for (let i = 0; i < 54; i++) {
@@ -102,19 +135,20 @@ function relief(g) {
 // Map each shoulder from the curving wall to the foot of the grass bank.
 // Both edges are closed to walkers so that the route stays in the passage.
 function shoulder(g, side) {
-  const left = side === 1, count = 64;
+  const left = side === 1, count = stations.length - 1;
   const controls = left ? [
     [11.24, -5.71], [12.62, -3.82], [13.21, -2.74], [14.11, -.49],
     [16.33, .69], [18.16, .57], [19.41, .31], [20.07, .08],
   ] : [
-    [11.24, -12.94], [15.87, -15.21], [20.31, -15.61], [24.57, -14.72],
-    [27.02, -11.48], [27.78, -7.05], [27.25, -2.79],
+    // Return to grade before the planted boundary beside the road.
+    [11.24, -12.94], [15.87, -15.21], [20.31, -15.61], [22.34, -14.72],
+    [23.25, -11.48], [23.74, -7.05], [23.57, -2.79],
   ];
   const outer = spline(controls, count);
   const hill = (i, t) => {
-    const u = mix(start, end, i / count), h = elevation(u);
+    const u = stations[i], h = elevation(u);
     const p = lerp(wallAt(u, side, h), outer[i], t);
-    p[2] = h * (1 - smooth(.046, .984, t)) - .023;
+    p[2] = mix(h, -.023, smooth(.046, .984, t));
     return p;
   };
   g.grid('grass', count, 19, (s, v, i) => hill(left ? i : count - i, v), {
@@ -131,10 +165,21 @@ function shoulder(g, side) {
   }
   const rand = randomStream(left ? 175 : 195);
   for (let i = 4; i <= 43; i += 2) {
-    const p = hill(i, .129 + .098 * rand()), s = .335 + .16 * rand();
-    g.oval('hedge', p, [s * 1.16, s, s * .93], 9, .66 + .34 * rand());
+    const p = hill(i, left ? .244 + .071 * rand() : .104 + .057 * rand());
+    const s = (left ? .273 : .369) + .116 * rand();
+    g.oval('hedge', p, [s * 1.23, s, s * .91], 9, .67 + .38 * rand());
+    for (let j = 0; j < 22; j++) {
+      const a = j * 2.4, z = .13 + rand() * .87, r = s * Math.sqrt(1 - z * z);
+      const point = add(p, [1.21 * r * Math.cos(a), r * Math.sin(a), .91 * s * z]);
+      spray(g, 'shrub', point, z * 1.3, a, .39, .338, .5 + rand() * .683);
+    }
   }
   if (left) {
+    const [x, y, base] = hill(19, .457);
+    const part = g.name;
+    g.part('Tunnel planting');
+    tree(g, x, y, 4.96, 2.24, 2563, { distant: true, base });
+    g.part(part);
     for (let i = 4; i <= 14; i++) {
       const p = hill(i, .698);
       g.oval('hedge', p, [.39, .44, .42], 8);
@@ -176,14 +221,14 @@ export function addTunnel(g) {
   g.part('Railway tunnel');
   portal(g, 0, true);
   portal(g, length, false);
-  g.grid('concrete', 34, 18, (u, v) => {
-    const t = Math.cos(Math.PI * u);
+  g.grid('concrete', archSteps, 16, (u, v) => {
+    const t = across(u);
     return tunnelAt(length * v, halfWidth * t, arch(t));
   }, {
     shade: (u, v) => dim(v * length), uv: (u, v) => [u * 2.489, v * length],
   });
-  g.grid('grass', 24, 10, (u, v) => tunnelAt(u * length, mix(-halfWidth, halfWidth, v), elevation(u * length)),
-    { uv: (u, v) => [u * length, v * 2 * halfWidth] });
+  g.grid('grass', 16, archSteps, (u, v) => tunnelAt(u * length, -across(v) * halfWidth, elevation(u * length)),
+    { uv: (u, v) => [u * length, -across(v) * halfWidth] });
   for (const side of [-1, 1]) {
     walls(g, side);
     shoulder(g, side);

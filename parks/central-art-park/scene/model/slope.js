@@ -1,4 +1,4 @@
-import { add, mix, smooth, spline, randomStream } from './mesh.js';
+import { add, mix, smooth, randomStream } from './mesh.js';
 import { plateau, stair, terrain, slideProfile as surface } from './ground.js';
 
 function slide(g) {
@@ -38,13 +38,19 @@ function slide(g) {
       }, { uv: (u, v) => [u * .18, v * .164 * height] });
     }
     const p = at(0);
-    g.rod('steel', p, add(p, [0, 0, .82]), .022, 10);
+    g.rod('steel', p, add(p, [0, 0, key === 'mid' ? .82 : .746]), .022, 10);
+    g.rod('steel', add(p, [0, 0, .141]), add(p, [0, 0, .164]), .048, 12);
     const end = at(.894);
     g.barrier(p, end, .125);
   }
   const start = surface(0);
   const z = start.z + .82, x0 = start.left + .092, x1 = start.right - .092;
-  g.tube('steel', spline([[x0, start.y, z - .12], [x0, start.y, z - .045], [x0 + .052, start.y, z], [x1 - .052, start.y, z], [x1, start.y, z - .045], [x1, start.y, z - .12]], 30), .022, 9);
+  // Exact quarter bends avoid a spline overshooting the central upright.
+  const bend = (x, side) => Array.from({ length: 7 }, (_, i) => {
+    const a = Math.PI * i / 12;
+    return [x + side * .075 * (1 - Math.cos(a)), start.y, z - .075 * (1 - Math.sin(a))];
+  });
+  g.tube('steel', [...bend(x0, 1), ...bend(x1, -1).reverse()], .022, 10);
   g.box('terrazzo', [-.31, 7.97, (plateau + start.z) / 2], [2.19, .56, start.z - plateau]);
   for (let i = 0; i <= 14; i++) {
     const r = surface(i / 14);
@@ -53,8 +59,9 @@ function slide(g) {
 }
 // Split stone courses with a narrow bevel, varying joints and worn edges.
 function stoneBlock(g, x0, x1, front, back, z, tone, rng) {
+  const uv = g.data('basalt').uv, first = uv.length;
   const inset = .008 + rng() * .009, outer = [
-    [x0, front + rng() * .007], [x1, front - rng() * .007], [x1, back], [x0, back],
+    [x0, front + rng() * .021], [x1, front - rng() * .009], [x1, back], [x0, back],
   ];
   const foot = outer.map(([x, y]) => [x, y, -.015]);
   const shoulder = outer.map(([x, y]) => [x, y, z - inset - .003 * rng()]);
@@ -68,6 +75,10 @@ function stoneBlock(g, x0, x1, front, back, z, tone, rng) {
   }
   g.quad('basalt', ...top, tone);
   g.quad('basalt', ...foot.reverse(), tone * .6);
+  for (let i = first; i < uv.length; i += 2) {
+    uv[i] += x0;
+    uv[i + 1] += front;
+  }
 }
 
 function stoneside(g) {
@@ -93,19 +104,22 @@ function stoneside(g) {
   }
   g.barrier(at(0, -1, 0), at(0, 1, 0), .219);
   // Rounded grass lip at the upper landing.
-  g.box('turf', [-2.371, 7.657, 1.462], [1.768, .564, .381]);
-  g.rod('turf', [-3.218, 7.384, 1.56], [-1.512, 7.384, 1.56], .102, 10);
+  g.box('turf', [-2.426, 7.654, 1.528], [1.939, .588, .315]);
+  g.rod('turf', [-3.387, 7.343, 1.556], [-1.476, 7.343, 1.556], .135, 14);
 }
 function steps(g) {
   g.part('Stone steps');
   const { x, y, run, count, width } = stair;
   const rng = randomStream(48973);
+  stoneBlock(g, x - width / 2 - .085, x + width / 2 - .031, stair.apron, y - .007, .081, 1.18, rng);
   for (let i = 0; i < count; i++) {
     const cy = y + run * i / count, z = (i + 1) * plateau / count;
-    const joint = .298 * Math.sin(3.47 * i + .48);
-    for (const [a, b] of [[-width / 2 + .083 * rng(), joint], [joint, width / 2 - .092 * rng()]]) {
-      stoneBlock(g, x + a + .005, x + b - .005, cy + .004, cy + run / count - .006,
-        z - .009 * rng(), .857 + .238 * rng(), rng);
+    const joint = .331 * Math.sin(3.47 * i + .48);
+    const joints = i % 3 === 1 ? [-.357 + .16 * joint, .31 + .37 * joint] : [joint];
+    const ends = [-width / 2 + .132 * rng(), ...joints, width / 2 - .129 * rng()];
+    for (let j = 1; j < ends.length; j++) {
+      stoneBlock(g, x + ends[j - 1] + .007, x + ends[j] - .007, cy + .003, cy + run / count - .007,
+        z - .018 * rng(), .824 + .37 * rng(), rng);
     }
   }
   stoneside(g);
@@ -113,7 +127,8 @@ function steps(g) {
     for (let i = 0; i <= 4; i++) {
       const sx = x + (width / 2 + .063) * side, sy = y + run * i / 4;
       const z = plateau * i / 4;
-      g.rod('woodDark', [sx, sy, z - .21], [sx, sy, z + .69], .054, 10);
+      g.rod('woodDark', [sx, sy, z - .21], [sx, sy, z + .721], .051, 12, .051, false);
+      g.rod('woodDark', [sx, sy, z + .721], [sx, sy, z + .734], .051, 12, .044, true, 1.17);
       g.obstacle([sx, sy], .055);
     }
   }
