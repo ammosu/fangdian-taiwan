@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "serve": "node tools/serve.mjs",
-    "test": "node tools/check.mjs && node parks/dahan-bridge/scene/tests/run.mjs"
+    "test": "node tools/check.mjs && node parks/dahan-bridge/scene/tests/run.mjs && node parks/central-art-park/scene/tests/run.mjs"
   },
   "dependencies": { "three": "0.180.0" },
   "devDependencies": { "@rollup/plugin-node-resolve": "^16.1.0", "rollup": "^4.71.1", "terser": "^5.51.4" }

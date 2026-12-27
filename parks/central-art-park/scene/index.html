@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2146">
+<meta name="description" content="在 3D 裡走訪中央藝文公園華山大草原遊戲場，從煙囪遊戲塔逛到滑索和遮陽沙坑。">
+<link rel="icon" href="../../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="interface.css">
+<title>中央藝文公園 3D｜放電去哪裡</title>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="華山大草原遊戲場。拖曳轉頭，用方向鍵走動。"></canvas>
+<div id="boot" role="status">
+  <b>中央藝文公園</b>
+  <progress max="1" value="0" aria-label="載入遊戲場"></progress>
+  <a href="../">回公園介紹</a>
+</div>
+<div id="ui" hidden>
+  <a class="back" href="../">‹ 公園介紹</a>
+  <div class="actions">
+    <button id="open-plan" type="button" aria-haspopup="dialog" aria-controls="site-plan">平面圖</button>
+    <button id="home" type="button">回起點</button>
+  </div>
+  <section id="tour" aria-label="遊具導覽" hidden>
+    <select id="select" aria-label="選擇遊具"></select>
+    <p id="description" aria-live="polite"></p>
+    <div class="step">
+      <button id="prev" type="button">‹ 上一個</button>
+      <span id="count"></span>
+      <button id="next" type="button">下一個 ›</button>
+    </div>
+  </section>
+  <nav aria-label="觀看方式">
+    <button type="button" data-mode="walk">走走</button>
+    <button type="button" data-mode="orbit">俯瞰</button>
+    <button type="button" data-mode="tour">看遊具</button>
+  </nav>
+  <p id="hint"></p>
+  <div id="stick" aria-hidden="true" hidden><i></i></div>
+</div>
+<dialog id="site-plan" aria-labelledby="plan-title" aria-describedby="plan-help">
+  <div class="plan-header">
+    <h2 id="plan-title">遊戲場平面圖</h2>
+    <button id="close-plan" type="button" autofocus>關閉 ×</button>
+  </div>
+  <div class="plan-grid">
+    <div class="drawing">
+      <svg id="diagram" role="img" aria-label="遊戲場配置與各站編號"></svg>
+      <p id="where"></p>
+    </div>
+    <div id="landmarks" aria-label="跳到遊具"></div>
+  </div>
+  <p id="plan-help">點編號或名稱前往。位置和尺寸為推估。</p>
+</dialog>
+<noscript>請啟用 JavaScript 才能開啟 3D。<a href="../">回公園介紹</a></noscript>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>

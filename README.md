@@ -10,6 +10,7 @@
 
 | 公園 | 地點 | 下雨能玩 | 3D |
 |---|---|---|---|
+| [中央藝文公園（華山大草原遊戲場）](parks/central-art-park/park.json) | 臺北市中正區 | 主要遊具在露天 | [預覽](parks/central-art-park/cover.jpg) · [遊覽與匯出](parks/central-art-park/scene/README.md) |
 | [大漢橋下遊戲場](https://ammosu.github.io/fangdian-taiwan/parks/dahan-bridge/) | 新北市板橋區 | 可以，在橋下 | [進去逛](https://ammosu.github.io/fangdian-taiwan/parks/dahan-bridge/3d/) |
 
 ## 推薦或更正公園
@@ -44,14 +45,14 @@ site/                     網頁模板與樣式
 tools/                    建置、檢查、部署
 ```
 
-3D 場景怎麼從手機影片重建、準不準，寫在 [parks/dahan-bridge/scene/README.md](parks/dahan-bridge/scene/README.md)。
+兩座公園各自說明影片重建方法和估計誤差，詳見[中央藝文公園](parks/central-art-park/scene/README.md)和[大漢橋下遊戲場](parks/dahan-bridge/scene/README.md)。
 
 ## 製作與授權
 
-程式、3D 場景和文件由 Claude Opus 5.6 在 Claude Code 裡製作，題目、公園和現場影片由 [ammosu](https://github.com/ammosu) 提供。
+原版網站、大漢橋下遊戲場 3D 場景和文件由 Claude Opus 5.6 在 Claude Code 裡製作。中央藝文公園場景與相關工具由 Codex 製作。題目、公園和現場影片由 [ammosu](https://github.com/ammosu) 提供。
 
-程式碼採 [MIT](LICENSE)，資料、圖片與 3D 模型採 [CC BY 4.0](LICENSE-CONTENT.md)（有少數例外）。本專案與新北市政府無關。
+程式碼採 [MIT](LICENSE)，資料、圖片與 3D 模型採 [CC BY 4.0](LICENSE-CONTENT.md)（有少數例外）。本專案與臺北市政府、新北市政府無關。
 
 ---
 
-**English:** *Where to burn off the kids' energy* is an open directory of playgrounds in Taiwan for parents of small children: is it usable in the rain, for what ages, is there a toilet. Every answer carries a source and a date. The first entry, a playground under the Dahan Bridge in Banqiao, includes a walkable three.js scene reconstructed from four phone clips.
+**English:** *Where to burn off the kids' energy* is an open directory of playgrounds in Taiwan for parents of small children: is it usable in the rain, for what ages, is there a toilet. Every answer carries a source and a date. The first entry, a playground under the Dahan Bridge in Banqiao, includes a walkable three.js scene reconstructed from four phone clips. A second walkable scene covers the Huashan playground at Central Art Park in Taipei, based on six clips.

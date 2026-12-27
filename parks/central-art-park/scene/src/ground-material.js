@@ -1,0 +1,32 @@
+import * as THREE from 'three';
+import { assetUrl } from './assets.js';
+
+// Use the plan for the broad colour boundaries and a second UV scale for
+// millimetre detail. RGB pack grass, bark chips and gravel into one sample.
+export async function groundDetail(loader, small) {
+  const [surface, detail] = await Promise.all(['surfaces', 'aggregate'].map(key => loader.loadAsync(assetUrl(key + '.webp'))));
+  detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
+  detail.anisotropy = small ? 2 : 8;
+  return material => {
+    material.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, { surfaceMap: { value: surface }, detailMap: { value: detail } });
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D surfaceMap, detailMap;')
+        .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+          vec3 weights = texture2D(surfaceMap, vMapUv).rgb;
+          float slab = max(0.0, 1.0 - dot(weights, vec3(1.0)));
+          vec3 grains = texture2D(detailMap, vMapUv * 36.0).rgb - .5;
+          float grit = dot(weights * vec3(1.56, 2.21, 2.07), grains) + slab * dot(grains, vec3(.18));
+          diffuseColor.rgb *= max(.21, 1. + grit);
+        `)
+        .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
+          vec3 vx = normalize(-dFdx(vViewPosition)), vy = normalize(-dFdy(vViewPosition));
+          vec3 s = cross(vy, normal), t = cross(normal, vx);
+          float det = dot(vx, s) * faceDirection;
+          vec3 slope = dFdx(grit)*s + dFdy(grit)*t;
+          normal = normalize(max(.02, abs(det))*normal - sign(det)*slope*.39);
+        `);
+    };
+    material.customProgramCacheKey = () => 'central-ground';
+  };
+}
