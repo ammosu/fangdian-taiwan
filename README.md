@@ -12,6 +12,7 @@
 |---|---|---|---|
 | [中央藝文公園（華山大草原遊戲場）](https://ammosu.github.io/fangdian-taiwan/parks/central-art-park/) | 臺北市中正區 | 主要遊具在露天 | [進去逛](https://ammosu.github.io/fangdian-taiwan/parks/central-art-park/3d/) · [遊覽與匯出](parks/central-art-park/scene/README.md) |
 | [大漢橋下遊戲場](https://ammosu.github.io/fangdian-taiwan/parks/dahan-bridge/) | 新北市板橋區 | 可以，在橋下 | [進去逛](https://ammosu.github.io/fangdian-taiwan/parks/dahan-bridge/3d/) |
+| [環河公園（招潮蟹遊戲場）](https://ammosu.github.io/fangdian-taiwan/parks/huanhe-crab/) | 新北市板橋區 | 主要遊具在露天 | [進去逛](https://ammosu.github.io/fangdian-taiwan/parks/huanhe-crab/3d/) · [重建說明](parks/huanhe-crab/scene/README.md) |
 
 ## 推薦或更正公園
 
@@ -49,7 +50,7 @@ site/                     網頁模板與樣式
 tools/                    建置、檢查、部署
 ```
 
-兩座公園各自說明影片重建方法和估計誤差，詳見[中央藝文公園](parks/central-art-park/scene/README.md)和[大漢橋下遊戲場](parks/dahan-bridge/scene/README.md)。
+三座公園各自說明影片重建方法和估計誤差，詳見[中央藝文公園](parks/central-art-park/scene/README.md)、[大漢橋下遊戲場](parks/dahan-bridge/scene/README.md)和[環河公園](parks/huanhe-crab/scene/README.md)。
 
 ## 製作與授權
 
